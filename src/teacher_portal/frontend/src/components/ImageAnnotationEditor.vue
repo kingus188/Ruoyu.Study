@@ -402,6 +402,19 @@ const lineWidthEm = (line: string) => {
   ctx.restore()
   return width
 }
+/** The longest text mark the exam service stores, line breaks included. */
+const maxNoteLength = 200
+const noteLines = (value: string) => {
+  const longest = (1 - 2 * textInset) / defaultAnnotationFontSize
+  return wrapAnnotationText(value.replace(/\s*\n\s*/g, ' '), line => lineWidthEm(line) <= longest)
+}
+/** Whole characters are taken off the end until the note fits with its breaks. */
+const clipNote = (value: string) => {
+  if (value.length <= maxNoteLength / 2) return value
+  const chars = [...value]
+  while (chars.length && noteLines(chars.join('')).join('\n').length > maxNoteLength) chars.pop()
+  return chars.join('')
+}
 /**
  * Where the note being typed will stand: from the point pressed while it fits, then further left, then
  * on more lines and further up, so that no word runs off the page.
@@ -410,8 +423,7 @@ const textLayout = computed(() => {
   const draft = textDraft.value
   if (!draft) return null
   const em = defaultAnnotationFontSize
-  const longest = (1 - 2 * textInset) / em
-  const lines = wrapAnnotationText(draft.value.replace(/\s*\n\s*/g, ' '), line => lineWidthEm(line) <= longest)
+  const lines = noteLines(draft.value)
   const width = Math.max(0, ...lines.map(line => lineWidthEm(line.trimEnd())))
   const height = Math.max(1, lines.length) * annotationLineHeight * em * surfaceWidth.value / surfaceHeight.value
   const x = Math.max(Math.min(textInset, draft.x), Math.min(draft.x, 1 - textInset - width * em))
@@ -472,6 +484,12 @@ const followCaret = () => {
     actions.style.setProperty('--shift-y', String(dy))
   })
 }
+// The field stops where the stored note does, so nothing typed disappears on adding it.
+watch(() => textDraft.value?.value, value => {
+  if (!textDraft.value || !value) return
+  const kept = clipNote(value)
+  if (kept !== value) textDraft.value.value = kept
+})
 watch(() => [textDraft.value?.id, textDraft.value?.value, zoom.value], () => { if (textDraft.value) followCaret() }, { flush: 'post' })
 /** The browser scrolls clipped content to a caret it cannot see, and the controls would go with it. */
 const resetScroll = () => { const shell = shellRef.value; if (shell) shell.scrollLeft = shell.scrollTop = 0 }
@@ -498,7 +516,7 @@ const beginText = (point: Point) => {
 const commitText = () => {
   const draft = textDraft.value
   if (!draft) return
-  draft.value = draft.value.trim().slice(0, 200)
+  draft.value = clipNote(draft.value.trim())
   const { x, y, lines } = textLayout.value!
   textDraft.value = null
   const value = lines.join('\n')
@@ -538,6 +556,8 @@ const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value
 let generation = 0
 const load = async (paging = false) => {
   const ticket = ++generation
+  // A pen still on the glass when the editor closes never reports being lifted.
+  penPointer = strokePointer = pendingTap = null
   if (!props.visible || !props.pageKey) return
   conflict.value = false
   confirmReload.value = false

@@ -31,7 +31,8 @@ function harness() {
   FakeURL.createObjectURL = () => 'blob:fixture'
   FakeURL.revokeObjectURL = () => {}
   class FakeImage { decode() { return Promise.resolve() } }
-  const ctxStub = new Proxy({}, { get: (target, prop) => (prop === 'canvas' ? {} : prop === 'measureText' ? () => ({ width: 52 }) : () => ctxStub), set: () => true })
+  let measure = null
+  const ctxStub = new Proxy({}, { get: (target, prop) => (prop === 'canvas' ? {} : prop === 'measureText' ? text => ({ width: measure ? measure(text) : 52 }) : () => ctxStub), set: () => true })
   // Vue refs deep-proxy plain objects (toReactive), which would break the editor's
   // `event.target !== canvasRef.value` guard; a real DOM element is tagged and left
   // raw, so the fake canvas carries the same Symbol.toStringTag.
@@ -108,6 +109,7 @@ function harness() {
   const pointer = (pointerId, clientX, clientY) => ({ pointerType: 'mouse', button: 0, target: canvas, pointerId, clientX, clientY })
   const drawCheck = (ed, pointerId, clientX, clientY) => { ed.ui.activateTool('check'); ed.ui.pointerDown(pointer(pointerId, clientX, clientY)) }
   return { annotation: load(path.join(shared, 'utils/homeworkAnnotation.ts')), auth, posts, toasts, emitted, confirmCalls: () => confirmCalls, canvas, stop: () => scope.stop(), editor, drawCheck,
+    setMeasure: value => { measure = value },
     setAnnotationFailure: value => { annotationFails = value },
     hold: () => { holdPosts = true }, release: () => { holdPosts = false; heldPosts.splice(0).forEach(resolve => resolve()) },
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
@@ -357,6 +359,52 @@ test('a note breaks into lines that fit, whole words together and no line starti
   same(wrap('', 4), [])
   assert.equal(annotationPlainText(wrap('use the past tense here', 12).join('\n')), 'use the past tense here', 'the break is not part of the words')
   h.stop()
+})
+
+test('a long note is kept to 200 characters with its line breaks, which is all the exam service stores', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    h.setMeasure(text => [...text].length * 100)
+    ed.ui.activateTool('text')
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 100, clientY: 50 })
+    ed.ui.textDraft.value.value = '好'.repeat(200)
+    await settle()
+    const shown = ed.ui.textDraft.value.value
+    assert.ok(shown.length < 200 && shown.length > 185, 'the field already shows what will be kept')
+    await ed.ui.commitText()
+    const { text } = ed.ui.marks.value[0]
+    assert.ok(text.includes('\n') && text.length <= 200)
+    assert.equal(h.annotation.annotationPlainText(text), shown, 'nothing more is lost on adding it')
+    // An emoji is never cut in half.
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 100, clientY: 50 })
+    ed.ui.textDraft.value.value = '😀'.repeat(100)
+    await ed.ui.commitText()
+    assert.match(ed.ui.marks.value[1].text, /^[😀\n]+$/u)
+    assert.ok(ed.ui.marks.value[1].text.length <= 200)
+  } finally { h.stop() }
+})
+
+test('closing with the pen still on the glass does not lock out the finger afterwards', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    ed.ui.surfaceRef.value = { style: {} }
+    ed.ui.shellRef.value = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }), setPointerCapture: () => {}, hasPointerCapture: () => true, releasePointerCapture: () => {} }
+    ed.ui.pointerDown({ pointerType: 'pen', button: 0, target: h.canvas, pointerId: 1, clientX: 40, clientY: 40 })
+    const picture = ed.ui.image.value
+    await ed.ui.load()
+    await settle()
+    // The fixture answers one picture read; the page is the same.
+    ed.ui.image.value = picture
+    ed.ui.loadError.value = false
+    h.drawCheck(ed, 2, 80, 60)
+    assert.equal(ed.ui.marks.value.length, 1)
+  } finally { h.stop() }
 })
 
 test('two fingers zoom under any tool and leave no mark behind', async () => {

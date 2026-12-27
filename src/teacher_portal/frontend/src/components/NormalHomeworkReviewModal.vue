@@ -241,7 +241,7 @@ import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
 
-const { apiFetch, userInfo } = useAuth()
+const { apiFetch, userInfo, isLoggedIn } = useAuth()
 const assignmentActive = ref(false)
 
 const props = defineProps<{
@@ -475,7 +475,8 @@ onBeforeUnmount(() => { detailTicket++; clearTimeout(restTimer); rescueDraft() }
 useLeaveGuard(hasDraft)
 /** An expired sign-in takes the panel away with the review in it; the same teacher finds it again on reopening the homework. */
 const rescueDraft = () => {
-  // Nothing else takes an open panel away with a review in it.
+  // Openers that mount the panel only while it is open take it away on every close.
+  if (isLoggedIn.value) return
   if (props.visible && (hasDraft.value || submitting.value)) showToast(`登录已过期，批阅还没提交。${hasDraft.value ? '重新登录后再打开，内容还在。' : ''}`, 'warning', 6000)
   if (!hasDraft.value || !homework.value) return
   rescued = { id: homework.value.id, teacher, version: homework.value.assignmentVersion, grade: gradeEdited.value ? gradeValue.value : undefined, comments: commentEdited.value ? reviewComments.value : undefined }
