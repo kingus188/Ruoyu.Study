@@ -126,7 +126,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
         using var factory = new StaffFactory();
         var teachers = factory.Services.GetRequiredService<TeacherDbService>();
         teachers.AddTeacherByUserId("removed-teacher", new List<int> { 1 });
-        teachers.RemoveTeacherByUserId("removed-teacher").Should().BeTrue();
+        (await teachers.RemoveTeacherByUserIdAsync("removed-teacher", default)).Should().BeTrue();
         using var client = factory.CreateClient(Token("removed-teacher", "teacher"));
 
         foreach (var (method, path) in GatedEndpoints)

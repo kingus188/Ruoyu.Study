@@ -12,5 +12,5 @@ public class TestSubjectResolver : ISubjectResolver
 {
     public static readonly List<int> DefaultSubjects = new() { 1, 2, 3 };
 
-    public List<int> GetSubjectIds(ClaimsPrincipal user) => DefaultSubjects;
+    public Task<List<int>> GetSubjectIdsAsync(ClaimsPrincipal user, CancellationToken ct) => Task.FromResult(DefaultSubjects);
 }

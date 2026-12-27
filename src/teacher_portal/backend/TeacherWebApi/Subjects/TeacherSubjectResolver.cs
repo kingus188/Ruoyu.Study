@@ -6,7 +6,7 @@ namespace TeacherWebApi.Subjects;
 
 /// <summary>
 /// Teacher Portal implementation of <see cref="ISubjectResolver"/>. Returns the
-/// subjects assigned to the current teacher via <see cref="TeacherDbService.GetSubjectsByUserId"/>.
+/// subjects assigned to the current teacher via <see cref="TeacherDbService.GetSubjectsByUserIdAsync"/>.
 /// </summary>
 public class TeacherSubjectResolver : ISubjectResolver
 {
@@ -17,11 +17,11 @@ public class TeacherSubjectResolver : ISubjectResolver
         _teacherDb = teacherDb;
     }
 
-    public List<int> GetSubjectIds(ClaimsPrincipal user)
+    public Task<List<int>> GetSubjectIdsAsync(ClaimsPrincipal user, CancellationToken ct)
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
                      ?? user.FindFirst("sub")?.Value;
-        if (string.IsNullOrWhiteSpace(userId)) return new List<int>();
-        return _teacherDb.GetSubjectsByUserId(userId) ?? new List<int>();
+        if (string.IsNullOrWhiteSpace(userId)) return Task.FromResult(new List<int>());
+        return _teacherDb.GetSubjectsByUserIdAsync(userId, ct);
     }
 }

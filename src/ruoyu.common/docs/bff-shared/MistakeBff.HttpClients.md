@@ -29,6 +29,10 @@ User Portal uses this client to attach and read original images held by a specif
 
 原 Admin 专用的学生 CRUD、账户绑定写入、开放学科设置、全量上传记录查询与图片管理客户端方法及其专用 DTO 已移除。Student 服务端对应 HTTP 端点继续保留，不受本共享库裁剪影响：Ruoyu.Admin 停用（ADR-0030）后，User Portal 管理端以自己的 `ConsoleStudentClient` 调用它们。
 
+### Homework downloads
+
+After the portal verifies access, `HomeworkFileResult` streams worksheet PDFs, practice PDFs and photos, and homework annotation JPEGs to the HTTP response. The upstream client timeout covers the body and a browser disconnect cancels the copy. Successful responses must have the expected media type. A mismatch returns 502 before writing bytes. A failed transfer after headers have been sent aborts the response. Files use `private, no-store`.
+
 ## 依赖
 
 - `Microsoft.AspNetCore.App` FrameworkReference — 提供 `AddHttpClient` DI 扩展（`Microsoft.Extensions.Http`）与结构化日志（`Microsoft.Extensions.Logging.Abstractions`）；.NET 10 升级后 SDK 将这两项显式 PackageReference 标记为冗余（NU1510）并移除，API 仍可用

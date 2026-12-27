@@ -79,7 +79,7 @@ public sealed partial class EmendaHttpClient
             await using var stream = await response.Content.ReadAsStreamAsync(budget.Token);
             // Individual handwritten pages can exceed the regular collection response budget.
             var annotation = resource.Split('?', 2)[0].Split('/') is ["exams", _, "pages", _, "annotation"];
-            var bytes = await BoundedAsync(stream, image ? SourceLimit : annotation ? 4 * 1024 * 1024 : 128 * 1024, budget.Token);
+            var bytes = await BoundedAsync(stream, image ? SourceLimit : annotation ? 4 * 1024 * 1024 : 128 * 1024, budget.Token, response.Content.Headers.ContentLength);
             if (!image)
             {
                 using var json = JsonDocument.Parse(bytes);

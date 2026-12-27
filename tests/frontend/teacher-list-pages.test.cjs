@@ -33,7 +33,7 @@ const homework = [
 ]
 const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unitIds: ['u1', 'u2'], dailyNewWords: 20, controller: 'Teacher', status, totalWords: 360, version: 1 })
 
-function harness({ readMistakeCount } = {}) {
+function harness({ readMistakeCount, summaries = false } = {}) {
   const session = new Map()
   const storage = new Map(), cache = new Map(), requests = [], held = []
   let holdExtras = false, manage = true, calendar = null, failList = false, reply = null
@@ -59,11 +59,12 @@ function harness({ readMistakeCount } = {}) {
         const statusCounts = scoped
           .filter(item => item.homeworkType === 'Normal')
           .reduce((counts, item) => ({ ...counts, [item.status]: (counts[item.status] ?? 0) + 1 }), {})
-        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: params.get('studentId') })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
+        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: params.get('studentId'),
+          ...(summaries ? { submittedDays: 0, submissionSummary: { imageCount: 2, gradeValue: 92 } } : {}) })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
       }
       const extra = () => {
         const detail = url.match(/\/api\/homework\/([^/?]+)$/)
-        if (detail) return json({ success: true, data: { ...homework.find(item => item.id === detail[1]), id: detail[1], canManage: manage, canReview: true, assignmentInstructions: 'Pages 1-8', detail: { imagePaths: ['a.jpg', 'b.jpg', 'a.jpg'], submissionComments: detail[1] === 'hw-submitted' ? 'Question 6?' : '', gradeValue: 92, reviewedAt: '2026-10-13T09:00:00Z' } } })
+        if (detail) return json({ success: true, data: { ...homework.find(item => item.id === detail[1]), id: detail[1], canManage: manage, canReview: true, assignmentInstructions: 'Pages 1-8', detail: { annotations: summaries ? [{ id: 'mark' }] : undefined, imagePaths: ['a.jpg', 'b.jpg', 'a.jpg'], submissionComments: detail[1] === 'hw-submitted' ? 'Question 6?' : '', gradeValue: 92, reviewedAt: '2026-10-13T09:00:00Z' } } })
         if (url.includes('students-progress')) return json([{ studentId: 'student-a', studentName: '陈若愚', actualDays: 10, requiredDays: 21, completionRate: 0.48 }, { studentId: 'student-b', studentName: '林知夏', actualDays: 4, requiredDays: 21, completionRate: 0.19 }])
       }
       if (/\/api\/homework\/[^/?]+$/.test(url) || url.includes('students-progress')) {
@@ -186,7 +187,7 @@ test('confirmed cards are visible while subject counts are pending, then the fil
 test('a late count failure from the previous student preserves the current cards and counts', async () => {
   let failOldCount
   const h = harness({ readMistakeCount: (params, total) => {
-    if (params.get('studentId') === 'student-a' && params.get('subject') === '2') {
+    if (params.get('studentId') === 'student-a' && params.get('subject') === '3') {
       return new Promise(resolve => { failOldCount = () => resolve(json({ success: false })) })
     }
     return json({ success: true, total })
@@ -222,7 +223,7 @@ test('the 错题本 shows counted filters, a subject heading and compact cards w
 
     const counts = h.requests.filter(url => url.includes('/api/mistake/list') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1').map(url => new URL(url, 'http://fixture').searchParams)
     assert.ok(counts.every(params => params.get('studentId') === 'student-a'), 'counts follow the current student')
-    assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['2', '3'])
+    assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['3'])
 
     view.classed('subject-tag-btn')[1].props.onClick(); await settle()
     view = book.render()
@@ -251,6 +252,21 @@ test('while a first page is on its way, the totals read as unknown instead of ze
     await boardReading; await settle()
     view = board.render()
     assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'])
+  } finally { h.stop() }
+})
+
+test('summaries and zero check-in days need only the pending image annotation lookup', async () => {
+  const h = harness({ summaries: true })
+  try {
+    await h.login(); await h.enums()
+    const board = h.board()
+    await board.ui.loadRecords(); await settle()
+    assert.equal(board.ui.homeworkDetails.value['hw-reviewed'].gradeValue, 92)
+    assert.equal(board.ui.homeworkDetails.value['hw-submitted'].imageCount, 2)
+    assert.equal(board.ui.homeworkDetails.value['hw-submitted'].annotations[0].id, 'mark')
+    assert.equal(board.ui.homeworkProgress.value['hw-checkin'].actualDays, 0)
+    const extras = h.requests.filter(url => /\/api\/homework\/[^/?]+$/.test(url) || url.includes('students-progress'))
+    assert.deepEqual(extras.map(url => url.split('/').pop()), ['hw-submitted'])
   } finally { h.stop() }
 })
 

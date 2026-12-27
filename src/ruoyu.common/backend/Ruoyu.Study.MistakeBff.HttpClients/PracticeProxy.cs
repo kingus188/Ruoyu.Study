@@ -27,22 +27,24 @@ public sealed class PracticeProxy(IHttpClientFactory clients, IConfiguration con
             return new StatusCodeResult(403);
         if (configuration["Repractice:PortalKey"] is not { Length: >= 32 } key)
             return new StatusCodeResult(503);
-        using var client = clients.CreateClient("Repractice");
         var url = (configuration["HomeworkService:Url"] ?? "http://localhost:5009").TrimEnd('/');
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{url}/internal/repractice/{op}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-        request.Content = JsonContent.Create(new { studentId, actorId, teacher, subjects, body });
+        HttpRequestMessage CreateRequest()
+        {
+            var message = new HttpRequestMessage(HttpMethod.Post, $"{url}/internal/repractice/{op}");
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+            message.Content = JsonContent.Create(new { studentId, actorId, teacher, subjects, body });
+            return message;
+        }
+        if (op is "file" or "photo")
+            return HomeworkFileResult.Practice(clients, CreateRequest, op == "file" ? "application/pdf" : "image/jpeg");
+
+        using var client = clients.CreateClient("Repractice");
+        using var request = CreateRequest();
         try
         {
             using var result = await client.SendAsync(request, ct);
             var status = (int)result.StatusCode;
             if (status >= 500) return new StatusCodeResult(502);
-            if (result.IsSuccessStatusCode && op is "file" or "photo")
-            {
-                var expected = op == "file" ? "application/pdf" : "image/jpeg";
-                if (result.Content.Headers.ContentType?.MediaType != expected) return new StatusCodeResult(502);
-                return new FileContentResult(await result.Content.ReadAsByteArrayAsync(ct), expected);
-            }
             if (result.Content.Headers.ContentType?.MediaType != "application/json")
                 return new StatusCodeResult(status);
             return new ContentResult { ContentType = "application/json", StatusCode = status,

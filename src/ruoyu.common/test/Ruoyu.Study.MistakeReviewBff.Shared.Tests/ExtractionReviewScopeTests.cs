@@ -17,7 +17,7 @@ public sealed class ExtractionReviewScopeTests
     {
         var mistakes = new Mock<IMistakeHttpClient>(); var students = new Mock<IStudentHttpClient>();
         var subjects = new Mock<ISubjectResolver>();
-        subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([2]);
+        subjects.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync([2]);
         students.Setup(s => s.GetStudentsByIdentityAccountIdStrictAsync("teacher", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StudentsByAccountResult { Students = [new() { Id = Student }] });
         var controller = new MistakeReviewController(mistakes.Object, students.Object, subjects.Object,

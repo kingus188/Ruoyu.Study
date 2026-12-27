@@ -13,5 +13,5 @@ public interface ISubjectResolver
     /// An empty list means "no subjects" (the caller should return empty results).
     /// A list containing all subject IDs [1..9] means "no subject-level restriction".
     /// </summary>
-    List<int> GetSubjectIds(ClaimsPrincipal user);
+    Task<List<int>> GetSubjectIdsAsync(ClaimsPrincipal user, CancellationToken ct);
 }

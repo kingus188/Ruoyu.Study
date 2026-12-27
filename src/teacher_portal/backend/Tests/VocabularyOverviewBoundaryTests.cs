@@ -82,11 +82,11 @@ public sealed partial class VocabularyOverviewBoundaryTests
     public async Task Http_DeniedOrIdentityFailure_NeverCallsStatisticsAsync(string scenario, int status)
     {
         using var factory = new Factory();
-        if (scenario == "non-teacher") factory.Teachers.Setup(d => d.IsTeacherByUserId(It.IsAny<string>())).Returns(false);
-        if (scenario == "no-english") factory.Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([1]);
+        if (scenario == "non-teacher") factory.Teachers.Setup(d => d.IsTeacherByUserIdAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        if (scenario == "no-english") factory.Subjects.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync([1]);
         if (scenario == "unmanaged") factory.Students.Setup(s => s.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([new StudentInfo { Id = Other.ToString() }]);
-        if (scenario == "teacher-failure") factory.Teachers.Setup(d => d.IsTeacherByUserId(It.IsAny<string>())).Throws(new InvalidOperationException("secret"));
-        if (scenario == "subject-failure") factory.Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Throws(new InvalidOperationException("secret"));
+        if (scenario == "teacher-failure") factory.Teachers.Setup(d => d.IsTeacherByUserIdAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("secret"));
+        if (scenario == "subject-failure") factory.Subjects.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("secret"));
         if (scenario == "student-failure") factory.Students.Setup(s => s.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("secret"));
         using var client = factory.Client(scenario != "anonymous", scenario == "invalid-identity" ? "invalid" : null);
         using var response = await client.GetAsync(Path);
@@ -220,8 +220,8 @@ public sealed partial class VocabularyOverviewBoundaryTests
         public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Reply { get; set; } = (_, _) => Task.FromResult(Response(200, Overview()));
         public Factory()
         {
-            Teachers.Setup(d => d.IsTeacherByUserId(Teacher.ToString())).Returns(true);
-            Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([3]);
+            Teachers.Setup(d => d.IsTeacherByUserIdAsync(Teacher.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            Subjects.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync([3]);
             Students.Setup(s => s.FetchAsync(Teacher.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync([new StudentInfo { Id = Student.ToString(), Name = "Fixture" }]);
         }
         public HttpClient Client(bool loggedIn = true, string? identity = null)

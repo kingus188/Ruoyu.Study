@@ -45,7 +45,7 @@ public partial class HomeworkController : ControllerBase
     public async Task<IActionResult> Create(CancellationToken ct)
     {
         var teacherId = ResolveTeacherId();
-        if (teacherId == null || !_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
+        if (teacherId == null || !await _teacherDb.IsTeacherByUserIdAsync(teacherId.Value.ToString(), ct))
             return Forbidden("当前账号不具备教师权限");
 
         var parsed = await ParseBodyAsync(ct, new[]
@@ -68,7 +68,7 @@ public partial class HomeworkController : ControllerBase
         var subject = GetInt(parsed.Normalized, "subject");
         if (string.IsNullOrWhiteSpace(studentId))
             return BadRequestResult("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
-        if (!_subjectResolver.GetSubjectIds(User).Contains(subject))
+        if (!(await _subjectResolver.GetSubjectIdsAsync(User, ct)).Contains(subject))
             return BadRequestResult("HOMEWORK_SUBJECT_NOT_ASSIGNED", "当前教师未授权该学科");
 
         var canonicalStudentId = await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct);
@@ -135,7 +135,7 @@ public partial class HomeworkController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
-        var teacherId = ResolveAuthorizedTeacherId();
+        var teacherId = await ResolveAuthorizedTeacherIdAsync(ct);
         if (teacherId == null) return Forbidden("当前账号不具备教师权限");
         using var response = await _proxy.ForwardWithPathAsync("GET", $"api/homework/{id}", null, ct);
         if (!response.IsSuccessStatusCode)
@@ -145,7 +145,7 @@ public partial class HomeworkController : ControllerBase
         var root = JsonNode.Parse(body) as JsonObject;
         var homework = root?["data"] as JsonObject;
         var studentId = homework?["studentId"]?.GetValue<string>();
-        if (!CanAccessSubject(homework) || string.IsNullOrWhiteSpace(studentId)
+        if (!await CanAccessSubjectAsync(homework, ct) || string.IsNullOrWhiteSpace(studentId)
             || await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct) == null)
         {
             return Forbidden("无权查看未管辖学生的作业");
@@ -163,7 +163,7 @@ public partial class HomeworkController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        var teacherId = ResolveAuthorizedTeacherId();
+        var teacherId = await ResolveAuthorizedTeacherIdAsync(ct);
         if (teacherId == null) return Forbidden("当前账号不具备教师权限");
 
         var requestedStudentId = Request.Query.TryGetValue("studentId", out var studentIdValues)
@@ -177,7 +177,7 @@ public partial class HomeworkController : ControllerBase
         if (canonicalStudentId == null)
             return Forbidden("无权查看未管辖学生的作业");
 
-        var allowed = _subjectResolver.GetSubjectIds(User);
+        var allowed = await _subjectResolver.GetSubjectIdsAsync(User, ct);
         if (!TeacherListSubject.TrySelect(allowed, Request.Query["subject"], out var subject))
             return Forbidden("当前教师未授权该学科");
 
@@ -196,7 +196,7 @@ public partial class HomeworkController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, CancellationToken ct)
     {
-        var teacherId = ResolveAuthorizedTeacherId();
+        var teacherId = await ResolveAuthorizedTeacherIdAsync(ct);
         if (teacherId == null)
             return Forbidden("当前账号不具备教师权限");
         var homework = await GetManagedHomeworkAsync(id, teacherId.Value, ct);
@@ -247,7 +247,7 @@ public partial class HomeworkController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var teacherId = ResolveAuthorizedTeacherId();
+        var teacherId = await ResolveAuthorizedTeacherIdAsync(ct);
         if (teacherId == null) return Forbidden("Teacher membership is required");
         var homework = await GetManagedHomeworkAsync(id, teacherId.Value, ct);
         if (homework == null) return Forbidden("Cannot access this student's homework");
@@ -267,7 +267,7 @@ public partial class HomeworkController : ControllerBase
     [HttpPost("{id:guid}/review")]
     public async Task<IActionResult> Review(Guid id, CancellationToken ct)
     {
-        var teacherId = ResolveAuthorizedTeacherId();
+        var teacherId = await ResolveAuthorizedTeacherIdAsync(ct);
         if (teacherId == null)
             return Forbidden("当前账号不具备教师权限");
         if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
@@ -301,7 +301,7 @@ public partial class HomeworkController : ControllerBase
     [RequestSizeLimit(2 * 1024 * 1024)]
     public async Task<IActionResult> SaveAnnotation(Guid id, CancellationToken ct)
     {
-        var teacherId = ResolveAuthorizedTeacherId();
+        var teacherId = await ResolveAuthorizedTeacherIdAsync(ct);
         if (teacherId == null) return Forbidden("当前账号不具备教师权限");
         var parsed = await ParseBodyAsync(ct, new[]
         {
@@ -342,7 +342,7 @@ public partial class HomeworkController : ControllerBase
     public async Task<IActionResult> GetAnnotationSource(
         Guid id, [FromQuery] string sourceImagePath, CancellationToken ct)
     {
-        var teacherId = ResolveAuthorizedTeacherId();
+        var teacherId = await ResolveAuthorizedTeacherIdAsync(ct);
         if (teacherId == null) return Forbidden("当前账号不具备教师权限");
         var managedHomework = await GetManagedHomeworkAsync(id, teacherId.Value, ct);
         if (managedHomework == null) return Forbidden("无权批改未管辖学生的作业");
@@ -350,14 +350,13 @@ public partial class HomeworkController : ControllerBase
         if (imagePaths == null
             || !imagePaths.Any(node => string.Equals(node?.GetValue<string>(), sourceImagePath, StringComparison.Ordinal)))
             return BadRequestResult("HOMEWORK_INVALID_IMAGE_PATH", "批注原图不属于该作业");
-        var content = await _studentClient.DownloadHomeworkImageAsync(sourceImagePath, ct);
-        return content.Success ? File(content.Data, content.ContentType) : NotFound();
+        return _studentClient.HomeworkImage(sourceImagePath);
     }
 
-    private Guid? ResolveAuthorizedTeacherId()
+    private async Task<Guid?> ResolveAuthorizedTeacherIdAsync(CancellationToken ct)
     {
         var teacherId = ResolveTeacherId();
-        return teacherId.HasValue && _teacherDb.IsTeacherByUserId(teacherId.Value.ToString())
+        return teacherId.HasValue && await _teacherDb.IsTeacherByUserIdAsync(teacherId.Value.ToString(), ct)
             ? teacherId
             : null;
     }
@@ -369,9 +368,9 @@ public partial class HomeworkController : ControllerBase
         return Guid.TryParse(value, out var id) && id != Guid.Empty ? id : null;
     }
 
-    private bool CanAccessSubject(JsonObject? homework) =>
+    private async Task<bool> CanAccessSubjectAsync(JsonObject? homework, CancellationToken ct) =>
         homework?["subject"] is JsonValue value && value.TryGetValue<int>(out var subject)
-        && _subjectResolver.GetSubjectIds(User).Contains(subject);
+        && (await _subjectResolver.GetSubjectIdsAsync(User, ct)).Contains(subject);
 
     private async Task<JsonObject?> GetManagedHomeworkAsync(
         Guid homeworkId, Guid teacherId, CancellationToken ct)
@@ -384,7 +383,7 @@ public partial class HomeworkController : ControllerBase
         var root = JsonNode.Parse(body) as JsonObject;
         var homework = root?["data"] as JsonObject;
         var studentId = homework?["studentId"]?.GetValue<string>();
-        return CanAccessSubject(homework) && !string.IsNullOrWhiteSpace(studentId)
+        return await CanAccessSubjectAsync(homework, ct) && !string.IsNullOrWhiteSpace(studentId)
                && await ResolveManagedStudentIdAsync(teacherId, studentId, ct) != null
             ? homework
             : null;

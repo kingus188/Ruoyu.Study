@@ -99,8 +99,8 @@ public class AdminHomeworkAuthorizationTests
 
     private void SetupTeacher(string userId, List<int> subjects, List<StudentInfo> students)
     {
-        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(userId)).Returns(true);
-        _mockSubjectResolver.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(subjects);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserIdAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _mockSubjectResolver.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync(subjects);
         _mockStudentFetcher.Setup(f => f.FetchAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(students);
     }
 
@@ -119,7 +119,7 @@ public class AdminHomeworkAuthorizationTests
     public async Task CreatePeriodic_NonTeacher_Forbidden()
     {
         SetTeacherUser(NonTeacherUserId);
-        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserIdAsync(NonTeacherUserId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         SetRequestBody("{}");
 
         var result = await _controller.CreatePeriodic(CancellationToken.None);
@@ -564,7 +564,7 @@ public class AdminHomeworkAuthorizationTests
     public async Task GetStudentsProgress_NonTeacher_Forbidden()
     {
         SetTeacherUser(NonTeacherUserId);
-        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserIdAsync(NonTeacherUserId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         var result = await _controller.GetStudentsProgress(
             Guid.NewGuid(), "s1", CancellationToken.None);
@@ -637,7 +637,7 @@ public class AdminHomeworkAuthorizationTests
     public async Task GetStudentCalendar_NonTeacher_Forbidden_NoForwarding()
     {
         SetTeacherUser(NonTeacherUserId);
-        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserIdAsync(NonTeacherUserId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         var result = await _controller.GetStudentCalendar(Guid.NewGuid(), "s1", CancellationToken.None);
 

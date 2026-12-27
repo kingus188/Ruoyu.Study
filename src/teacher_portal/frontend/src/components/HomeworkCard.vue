@@ -78,7 +78,7 @@
 import { hasAnnotationMarks } from '@shared/utils/homeworkAnnotation'
 import { computed, h } from 'vue'
 import type { RecordItem } from '@/types'
-import type { HomeworkListItem, StudentProgress } from '@/composables/useHomework'
+import type { HomeworkCardDetail, HomeworkCardProgress } from '@/composables/useHomework'
 import { getSubjectClass } from '@shared/utils/record'
 import { dayLabel, momentLabel } from '@shared/utils/dateTime'
 import type { NudgeRequest } from '@/composables/useNudge'
@@ -86,10 +86,8 @@ import NudgeButton from './NudgeButton.vue'
 
 const props = defineProps<{
   item: RecordItem
-  /** Submitted or reviewed detail, read in the background; absent until then. */
-  detail?: HomeworkListItem['detail']
-  /** The current student's check-in progress, read in the background. */
-  progress?: StudentProgress
+  detail?: HomeworkCardDetail
+  progress?: HomeworkCardProgress
   studentName?: string
   /** 催一下 for a normal homework still waiting for the student. */
   nudge?: NudgeRequest | null
@@ -158,10 +156,10 @@ const scoreText = computed(() => {
 const scoreUnit = computed(() => gradingType.value === 'Percentage' ? '正确率' : `/ ${maxScore.value} 分`)
 const reviewedText = computed(() => props.detail?.reviewedAt ? `${dayLabel(new Date(props.detail.reviewedAt))} 批阅` : '')
 
-/** Known only once the detail is read: a hand-in of words alone, without pictures. */
-const textOnly = computed(() => !!props.detail && !props.detail.imagePaths?.length && !!(props.detail.submissionComments || props.detail.comments))
+const submissionImageCount = computed(() => props.detail?.imageCount ?? new Set(props.detail?.imagePaths ?? []).size)
+const textOnly = computed(() => !!props.detail && !submissionImageCount.value && !!(props.detail.submissionComments || props.detail.comments))
 const submissionText = computed(() => {
-  const count = new Set(props.detail?.imagePaths ?? []).size
+  const count = submissionImageCount.value
   return count > 0 ? `已提交 ${count} 张图片` : textOnly.value ? '已提交文字' : '已提交'
 })
 const submittedText = computed(() => {

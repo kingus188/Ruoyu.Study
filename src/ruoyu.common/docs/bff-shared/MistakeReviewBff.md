@@ -23,7 +23,7 @@
 ```csharp
 public interface ISubjectResolver
 {
-    List<int> GetSubjectIds(ClaimsPrincipal user);
+    Task<List<int>> GetSubjectIdsAsync(ClaimsPrincipal user, CancellationToken ct);
 }
 ```
 

@@ -232,7 +232,7 @@ import { changed } from '@shared/components/practice/practice'
 import { ref, computed, watch, onBeforeMount, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
-import { useHomework, type HomeworkListItem, type StudentProgress, type TaskType } from '@/composables/useHomework'
+import { useHomework, type HomeworkCardDetail, type HomeworkCardProgress, type HomeworkListItem, type TaskType } from '@/composables/useHomework'
 import { useNavBadges } from '@/composables/useNavBadges'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
@@ -381,8 +381,8 @@ const groupCountText = (group: { value: HomeworkGroup; items: RecordItem[]; prac
 }
 
 // Card extras the homework list does not carry, read in the background per card.
-const homeworkDetails = ref<Record<string, HomeworkListItem['detail']>>({})
-const homeworkProgress = ref<Record<string, StudentProgress>>({})
+const homeworkDetails = ref<Record<string, HomeworkCardDetail>>({})
+const homeworkProgress = ref<Record<string, HomeworkCardProgress>>({})
 
 // Mistake archive size per authorized subject, read as page totals; null until known.
 const subjectCounts = ref<Record<number, number> | null>(null)
@@ -566,8 +566,6 @@ const goToPage = async (page: number) => {
 const retryList = () => wantedPage ? goToPage(wantedPage) : loadRecords()
 const listTopRef = ref<HTMLElement | null>(null)
 
-const MIN_LOADING_TIME = 250
-
 /** `quiet` keeps the rows on screen while they are read again, so the list does not flash or lose its place. */
 const loadRecords = async ({ quiet = false } = {}) => {
   if (isMistakeBook.value && practiceReady.value && practiceBook.value) return practiceBook.value.reload()
@@ -586,7 +584,6 @@ const loadRecords = async ({ quiet = false } = {}) => {
   const context: ListRequest = { signal: controller.signal, student, subject, grade, page,
     current: () => !disposed && !controller.signal.aborted && isLoggedIn.value && generation === listGeneration &&
       student === (selectedStudent.value?.id ?? null) && subject === selectedSubject.value && page === currentPage.value && category === activeCategory.value }
-  const startTime = Date.now()
   isLoading.value = !quiet || recordList.value.length === 0
   listError.value = ''
   try {
@@ -596,9 +593,6 @@ const loadRecords = async ({ quiet = false } = {}) => {
       return
     }
     if (category === 'homework') await loadHomeworkRecords(context)
-    if (!context.current()) return
-    const elapsed = Date.now() - startTime
-    if (elapsed < MIN_LOADING_TIME) await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
   } catch (error) {
     if (context.current() && !(error instanceof DOMException && error.name === 'AbortError')) listError.value = recordList.value.length ? '列表没有刷新，请重试' : '列表暂不可用，请重试'
   } finally { if (context.current()) isLoading.value = false }
@@ -611,6 +605,7 @@ const loadSubjectCounts = async (context: ListRequest) => {
   const studentId = context.student
   if (!studentId) return
   const pageTotal = async (subject: number) => {
+    if (subject === context.subject) return totalCount.value
     const params = new URLSearchParams({ page: '1', pageSize: '1' })
     params.set('grade', String(context.grade))
     params.append('studentId', studentId)
@@ -728,24 +723,48 @@ const loadHomeworkRecords = async (context: ListRequest) => {
     // Cards that are read again keep what they show until the fresh answer replaces it.
     const kept = <T,>(extras: Record<string, T>) => Object.fromEntries(recordList.value.filter(item => extras[item.id]).map(item => [item.id, extras[item.id]!]))
     homeworkDetails.value = kept(homeworkDetails.value); homeworkProgress.value = kept(homeworkProgress.value)
-    void loadHomeworkExtras(context)
+    void loadHomeworkExtras(context, result.items)
   } else { throw new Error('Homework list unavailable.') }
 }
 
-/** Best effort: a failed detail or progress read only leaves that card without its extras. */
-const loadHomeworkExtras = async (context: ListRequest) => {
+/** Older services omit card summaries. Limit concurrent fallback reads and stop dequeuing on navigation. */
+const loadHomeworkExtras = async (context: ListRequest, items: HomeworkListItem[]) => {
   const student = context.student
   if (!student) return
-  await Promise.allSettled(recordList.value.map(async item => {
-    if (item.taskType === 'PeriodicCheckIn') {
-      const result = await getStudentsProgress(item.id, student, context.signal)
-      const row = result.data?.find(progress => progress.studentId === student)
-      if (context.current() && result.success && row) homeworkProgress.value = { ...homeworkProgress.value, [item.id]: row }
-    } else if (item.taskType === 'Normal' && (item.status === '2' || item.status === '3')) {
-      const result = await fetchHomeworkDetail(item.id, context.signal)
-      if (context.current() && result.success && result.data?.detail) homeworkDetails.value = { ...homeworkDetails.value, [item.id]: result.data.detail }
+  const missing: HomeworkListItem[] = []
+  for (const item of items) {
+    if (item.homeworkType === 'PeriodicCheckIn') {
+      if (item.submittedDays == null) missing.push(item)
+      else homeworkProgress.value[item.id] = { actualDays: item.submittedDays, requiredDays: item.periodDays ?? 0 }
+    } else if (item.status === 2 || item.status === 3) {
+      const summary = item.submissionSummary
+      if (summary) homeworkDetails.value[item.id] = summary
+      // Pending picture cards also show whether marking has started.
+      if (!summary || (item.status === 2 && summary.imageCount && !summary.annotations)) missing.push(item)
     }
-  }))
+  }
+
+  let next = 0
+  const worker = async () => {
+    while (context.current() && next < missing.length) {
+      const item = missing[next++]!
+      try {
+        if (item.homeworkType === 'PeriodicCheckIn') {
+          const result = await getStudentsProgress(item.id, student, context.signal)
+          const row = result.data?.find(progress => progress.studentId === student)
+          if (context.current() && result.success && row) homeworkProgress.value[item.id] = row
+        } else {
+          const result = await fetchHomeworkDetail(item.id, context.signal)
+          if (context.current() && result.success && result.data?.detail) {
+            homeworkDetails.value[item.id] = item.submissionSummary
+              ? { ...item.submissionSummary, annotations: result.data.detail.annotations }
+              : result.data.detail
+          }
+        }
+      } catch { /* One unavailable card must not block subsequent reads. */ }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, missing.length) }, worker))
 }
 
 /** 催一下 on a normal homework the current student has not submitted; check-ins remind from their detail. */

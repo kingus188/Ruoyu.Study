@@ -75,8 +75,8 @@ public class MistakeReviewSubjectRuleTests : TestBase
     {
         Factory.MockSubjectResolver.Reset();
         Factory.MockSubjectResolver
-            .Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>()))
-            .Returns(subjects.ToList());
+            .Setup(r => r.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(subjects.ToList());
     }
 
     private void SetupItem(int subject, string studentId)

@@ -11,8 +11,8 @@ public partial class HomeworkController
 
     private async Task<bool> CanSelectAsync(string studentId, int subject, CancellationToken ct)
     {
-        var teacher = ResolveAuthorizedTeacherId();
-        return teacher.HasValue && _subjectResolver.GetSubjectIds(User).Contains(subject) &&
+        var teacher = await ResolveAuthorizedTeacherIdAsync(ct);
+        return teacher.HasValue && (await _subjectResolver.GetSubjectIdsAsync(User, ct)).Contains(subject) &&
             await ResolveManagedStudentIdAsync(teacher.Value, studentId, ct) != null;
     }
 
@@ -72,7 +72,7 @@ public partial class HomeworkController
             questions.Add(ProjectQuestion(question));
         }
         using var result = await _proxy.ForwardWithPathAsync("POST", "api/homework/worksheets/previews",
-            JsonContent.Create(new { teacherId = ResolveAuthorizedTeacherId(), input.StudentId, input.Subject, title = input.Title.Trim(), questions }), ct);
+            JsonContent.Create(new { teacherId = await ResolveAuthorizedTeacherIdAsync(ct), input.StudentId, input.Subject, title = input.Title.Trim(), questions }), ct);
         return await HomeworkProxyService.ToActionResultAsync(result);
     }
 
@@ -88,24 +88,15 @@ public partial class HomeworkController
     public async Task<IActionResult> WorksheetPreviewFile(Guid id, string studentId, int subject, CancellationToken ct)
     {
         if (!await CanSelectAsync(studentId, subject, ct)) return Forbidden("无权查看题单预览");
-        return await WorksheetFileAsync($"api/homework/worksheets/{id}/preview?teacherId={ResolveAuthorizedTeacherId()}&studentId={Uri.EscapeDataString(studentId)}&subject={subject}", ct);
+        return _proxy.WorksheetFile($"api/homework/worksheets/{id}/preview?teacherId={await ResolveAuthorizedTeacherIdAsync(ct)}&studentId={Uri.EscapeDataString(studentId)}&subject={subject}");
     }
 
     [HttpGet("{id:guid}/worksheet")]
     public async Task<IActionResult> WorksheetFile(Guid id, CancellationToken ct)
     {
-        var teacher = ResolveAuthorizedTeacherId();
+        var teacher = await ResolveAuthorizedTeacherIdAsync(ct);
         if (!teacher.HasValue || await GetManagedHomeworkAsync(id, teacher.Value, ct) is not { } homework)
             return Forbidden("无权下载该作业题单");
-        return await WorksheetFileAsync($"api/homework/worksheets/{id}/download?studentId={Uri.EscapeDataString(homework["studentId"]!.GetValue<string>())}", ct);
-    }
-
-    private async Task<IActionResult> WorksheetFileAsync(string path, CancellationToken ct)
-    {
-        using var result = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
-        Response.Headers.CacheControl = "private, no-store";
-        if (!result.IsSuccessStatusCode) return StatusCode((int)result.StatusCode);
-        if (result.Content.Headers.ContentType?.MediaType != "application/pdf") return StatusCode(502);
-        return File(await result.Content.ReadAsByteArrayAsync(ct), "application/pdf");
+        return _proxy.WorksheetFile($"api/homework/worksheets/{id}/download?studentId={Uri.EscapeDataString(homework["studentId"]!.GetValue<string>())}");
     }
 }

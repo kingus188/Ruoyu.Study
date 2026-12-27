@@ -15,8 +15,8 @@ public sealed partial class VocabularyOverviewBoundaryTests
     public async Task ListeningCalendarTeacherAccessIsBoundToExistingStudentAndSubjectPermissions(string scenario, int status)
     {
         using var f = new Factory();
-        if (scenario == "no-english") f.Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([1]);
-        if (scenario == "non-teacher") f.Teachers.Setup(t => t.IsTeacherByUserId(Teacher.ToString())).Returns(false);
+        if (scenario == "no-english") f.Subjects.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync([1]);
+        if (scenario == "non-teacher") f.Teachers.Setup(t => t.IsTeacherByUserIdAsync(Teacher.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
         using var client = f.Client(scenario != "anonymous");
         using var response = await client.GetAsync($"/api/admin/textbook-audio/students/{(scenario == "unmanaged" ? Other : Student)}/calendar");
         Assert.Equal(status, (int)response.StatusCode); Assert.Empty(f.Calls);

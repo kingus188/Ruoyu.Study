@@ -60,7 +60,7 @@ public class AdminHomeworkController : ControllerBase
             return ForbidResult("无法识别教师身份");
 
         // Verify the Teacher business identity.
-        if (!_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
+        if (!await _teacherDb.IsTeacherByUserIdAsync(teacherId.Value.ToString(), ct))
             return ForbidResult("当前账号不具备教师权限");
 
         // Parse the raw JSON and reject conflicting case variants.
@@ -74,7 +74,7 @@ public class AdminHomeworkController : ControllerBase
         }
 
         // Verify that the subject is assigned to the current teacher.
-        var allowedSubjects = _subjectResolver.GetSubjectIds(User);
+        var allowedSubjects = await _subjectResolver.GetSubjectIdsAsync(User, ct);
         if (parsed.Subject < 0 || !allowedSubjects.Contains(parsed.Subject))
             return BadRequestResult("HOMEWORK_SUBJECT_NOT_ASSIGNED", "当前教师未授权该学科");
 
@@ -168,7 +168,7 @@ public class AdminHomeworkController : ControllerBase
         if (teacherId == null)
             return ForbidResult("无法识别教师身份");
 
-        if (!_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
+        if (!await _teacherDb.IsTeacherByUserIdAsync(teacherId.Value.ToString(), ct))
             return ForbidResult("当前账号不具备教师权限");
 
         if (string.IsNullOrWhiteSpace(studentId))
@@ -196,7 +196,7 @@ public class AdminHomeworkController : ControllerBase
         if (teacherId == null)
             return ForbidResult("无法识别教师身份");
 
-        if (!_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
+        if (!await _teacherDb.IsTeacherByUserIdAsync(teacherId.Value.ToString(), ct))
             return ForbidResult("当前账号不具备教师权限");
 
         if (string.IsNullOrWhiteSpace(studentId))
@@ -238,7 +238,7 @@ public class AdminHomeworkController : ControllerBase
         if (assignment?["subject"] is not JsonValue value || !value.TryGetValue<int>(out var subject)
             || assignment["studentId"] is not JsonValue owner || !owner.TryGetValue<string>(out var ownerId))
             return StatusCode(StatusCodes.Status502BadGateway);
-        if (!_subjectResolver.GetSubjectIds(User).Contains(subject)
+        if (!(await _subjectResolver.GetSubjectIdsAsync(User, ct)).Contains(subject)
             || !string.Equals(ownerId, studentId, StringComparison.OrdinalIgnoreCase))
             return ForbidResult("无权查看此作业");
         return null;

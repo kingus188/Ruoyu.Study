@@ -236,12 +236,14 @@ Teachers with multiple assigned subjects select a subject on the homework or con
 | 列表读取失败 | 与错题本一致：显示错误行与「重试」，不显示「当前学生暂无作业」空状态，也不显示「当前筛选下没有任务」；已有记录时保留当前页，此时筛选为空仍显示该提示。The 错题重练 type reads its own feed: while that is on its way the board shows its skeleton, and when it fails the counts read “–” with one alert and 重试 for that feed, never a zero or an empty state |
 | 通用作业 | The row does not repeat 待批阅 or 已批阅 from its group heading; only work in 进行中 that is not late carries a 待学生提交 tag. Deadline (“今天 / 明天 / 昨天 / M月D日 HH:mm”, or “不限截止”), then the grading method. For work still waiting for the student, a deadline later today is amber; a passed deadline is red with an “已过截止” tag beside it. A waiting submission (status=2) quotes the student's note under the meta line, and its “去批阅” action is a filled button. Reviewed work drops the deadline. It shows the score (“N%” for percentage, “N / 满分” for points) in place of the grading method, and “已提交 N 张图片” over the review date. Comment-only work quotes “评语：…” instead of a score. Waiting submissions show “已提交 N 张图片” over “{date time} 提交”; one that holds words alone reads “已提交文字” with a note icon. A waiting submission with at least one mark on its pictures has a blue 已开始批改 tag, so a half-finished review can be found again. Work the student has not submitted shows no submission line. Actions read “去批阅 / 查看批阅 / 查看详情”. Below 480px the submission time is dropped, and so is the image count next to a score, so neither runs into the action. |
 | Check-in task | The meta line holds the start date, duration, student count, daily frequency and latest assignment date. The trail shows the current student's completion ratio over a progress bar, then 查看进度. |
-| 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
+| Card summaries | Use the current page’s `submissionSummary` or `submittedDays`, including zero. If a summary is missing or a pending picture submission lacks annotation state, fetch the corresponding detail or student progress in the background with at most four concurrent requests per list. Stop on navigation and discard late results. A failed read affects only its own card. |
 
 - 学科标签必须显示枚举名称，不直接显示 `subject` 数字值。
 - 点击卡片：通用作业进入批阅详情，打卡任务进入进度详情。
 
 ### 4.1.1 Homework assignment form
+
+The worksheet picker and math renderer load when the Normal assignment form opens with a selected student. A failed chunk load shows a reload instruction. The other assignment fields remain available.
 
 Normal homework and check-in tasks use the current page student automatically.
 The subtitle names that student; the drawer has no student selection control.

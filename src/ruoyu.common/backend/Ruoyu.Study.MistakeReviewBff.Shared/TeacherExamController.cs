@@ -127,7 +127,7 @@ public sealed class TeacherExamController(
     {
         try
         {
-            var allowed = subjects.GetSubjectIds(User).Where(id => id is >= 1 and <= 9).Distinct().Order().ToArray();
+            var allowed = (await subjects.GetSubjectIdsAsync(User, ct)).Where(id => id is >= 1 and <= 9).Distinct().Order().ToArray();
             if (allowed.Length == 0 || !(await ExtractionReviewScope.LinkedStudentsAsync(User, students, ct)).Contains(student.ToString("D")))
                 return Forbid();
             return await read(allowed);

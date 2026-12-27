@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
 namespace Ruoyu.Study.MistakeBff.HttpClients;
@@ -21,13 +22,6 @@ public class HomeworkImagesResult
     public bool Success { get; set; }
     public List<string> ImagePaths { get; set; } = new();
     public string ErrorMessage { get; set; } = string.Empty;
-}
-
-public class HomeworkImageContentResult
-{
-    public bool Success { get; set; }
-    public byte[] Data { get; set; } = Array.Empty<byte>();
-    public string ContentType { get; set; } = "image/jpeg";
 }
 
 public class ImageEntryDto
@@ -129,11 +123,11 @@ public class OpenSubjectsResult
 
 public interface IStudentHttpClient
 {
-    Task<StageImageResult> StageImageAsync(byte[] imageData, string contentType, CancellationToken ct = default);
+    Task<StageImageResult> StageImageAsync(Stream imageData, string contentType, CancellationToken ct = default);
     Task<HomeworkImagesResult> PromoteHomeworkImagesAsync(string studentId, string homeworkId, List<string> partIds, CancellationToken ct = default);
     Task DeleteHomeworkImagesAsync(string studentId, string homeworkId, List<string> imagePaths, CancellationToken ct = default);
     Task<HomeworkImagesResult> PromoteHomeworkAssignmentImagesAsync(string studentId, string homeworkId, List<string> partIds, CancellationToken ct = default);
-    Task<HomeworkImageContentResult> DownloadHomeworkImageAsync(string objectPath, CancellationToken ct = default);
+    IActionResult HomeworkImage(string objectPath);
     Task<CheckImagesExistResult> CheckImagesExistAsync(string studentId, List<string> imageHashes, CancellationToken ct = default);
     Task<PresignedUrlResult> GetPresignedUrlAsync(string objectPath, int expirySeconds, string? size, CancellationToken ct = default);
     Task<UploadRecordsPage> GetUploadRecordsAsync(string studentId, int status, int page, int pageSize, CancellationToken ct = default);
@@ -171,12 +165,12 @@ public class StudentHttpClient : IStudentHttpClient
         _clientFactory = clientFactory;
     }
 
-    public async Task<StageImageResult> StageImageAsync(byte[] imageData, string contentType, CancellationToken ct = default)
+    public async Task<StageImageResult> StageImageAsync(Stream imageData, string contentType, CancellationToken ct = default)
     {
         try
         {
             using var form = new MultipartFormDataContent();
-            var fileContent = new ByteArrayContent(imageData);
+            var fileContent = new StreamContent(imageData);
             fileContent.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrWhiteSpace(contentType) ? "image/jpeg" : contentType);
             form.Add(fileContent, "file", "upload.jpg");
 
@@ -247,27 +241,8 @@ public class StudentHttpClient : IStudentHttpClient
             ? envelope.Data : new HomeworkImagesResult { Success = false, ErrorMessage = "Assignment image promotion failed" };
     }
 
-    public async Task<HomeworkImageContentResult> DownloadHomeworkImageAsync(
-        string objectPath, CancellationToken ct = default)
-    {
-        try
-        {
-            using var response = await _httpClient.GetAsync(
-                $"/api/oss/homework-image-content?objectPath={Uri.EscapeDataString(objectPath)}", ct);
-            if (!response.IsSuccessStatusCode) return new HomeworkImageContentResult();
-            return new HomeworkImageContentResult
-            {
-                Success = true,
-                Data = await response.Content.ReadAsByteArrayAsync(ct),
-                ContentType = response.Content.Headers.ContentType?.MediaType ?? "image/jpeg"
-            };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "Homework image download failed");
-            return new HomeworkImageContentResult();
-        }
-    }
+    public IActionResult HomeworkImage(string objectPath) => HomeworkFileResult.Annotation(
+        _httpClient, $"/api/oss/homework-image-content?objectPath={Uri.EscapeDataString(objectPath)}");
 
     public async Task<CheckImagesExistResult> CheckImagesExistAsync(string studentId, List<string> imageHashes, CancellationToken ct = default)
     {

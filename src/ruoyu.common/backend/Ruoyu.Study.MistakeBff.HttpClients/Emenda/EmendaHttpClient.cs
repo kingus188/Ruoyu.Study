@@ -236,7 +236,7 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
             RequireValidResponse(response.StatusCode == System.Net.HttpStatusCode.OK
                 && (size == EmendaImageSize.Full ? type is "image/jpeg" or "image/png" or "image/webp" : type == "image/jpeg"));
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            var bytes = await BoundedAsync(stream, size == EmendaImageSize.Full ? CropLimit : EmendaImageSize.VariantLimit, ct);
+            var bytes = await BoundedAsync(stream, size == EmendaImageSize.Full ? CropLimit : EmendaImageSize.VariantLimit, ct, response.Content.Headers.ContentLength);
             RequireValidResponse(type switch
             {
                 "image/png" => bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
@@ -306,7 +306,7 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
             RequireValidResponse(response.StatusCode == System.Net.HttpStatusCode.OK || (method == HttpMethod.Post && response.StatusCode == System.Net.HttpStatusCode.Accepted));
             RequireValidResponse(response.Content.Headers.ContentType?.MediaType == "application/json");
             await using var stream = await response.Content.ReadAsStreamAsync(budget.Token);
-            var bytes = await BoundedAsync(stream, JsonLimit, budget.Token);
+            var bytes = await BoundedAsync(stream, JsonLimit, budget.Token, response.Content.Headers.ContentLength);
             using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 64 });
             var envelope = document.RootElement;
             RequireValidResponse(envelope.ValueKind == JsonValueKind.Object && envelope.TryGetProperty("success", out var success) && success.ValueKind is JsonValueKind.True or JsonValueKind.False);
@@ -333,7 +333,7 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
             RequireValidResponse(response.StatusCode == System.Net.HttpStatusCode.OK && response.Content.Headers.ContentType?.MediaType == type);
             RequireValidResponse(response.Content.Headers.ContentLength is null || response.Content.Headers.ContentLength == length);
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            var bytes = await BoundedAsync(stream, limit, ct);
+            var bytes = await BoundedAsync(stream, limit, ct, length);
             RequireValidResponse(bytes.LongLength == length && Convert.ToHexStringLower(SHA256.HashData(bytes)) == sha256);
             RequireValidResponse(type == "image/png" ? bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) : bytes.Length >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255);
             return new EmendaImage(bytes, type);
@@ -363,18 +363,34 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
         return element.Deserialize<T>(Json) ?? throw Failure(502, "EMENDA_INVALID_RESPONSE");
     }
 
-    private static async Task<byte[]> BoundedAsync(Stream stream, int limit, CancellationToken ct)
+    private static async Task<byte[]> BoundedAsync(Stream stream, int limit, CancellationToken ct, long? length = null)
     {
-        using var result = new MemoryStream();
-        var buffer = new byte[81920];
-        while (true)
+        if (length is long expected)
         {
-            var read = await stream.ReadAsync(buffer, ct);
-            if (read == 0) break;
-            RequireValidResponse(result.Length + read <= limit);
-            await result.WriteAsync(buffer.AsMemory(0, read), ct);
+            RequireValidResponse(expected >= 0 && expected <= limit);
+            var bytes = new byte[(int)expected];
+            // A declared length is a budget, never proof of a complete response.
+            var read = await stream.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, ct);
+            RequireValidResponse(read == bytes.Length && await stream.ReadAsync(new byte[1], ct) == 0);
+            return bytes;
         }
-        return result.ToArray();
+
+        using var result = new MemoryStream();
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(Math.Min(limit, 65536));
+        try
+        {
+            int read;
+            while ((read = await stream.ReadAsync(buffer, ct)) != 0)
+            {
+                RequireValidResponse(result.Length + read <= limit);
+                result.Write(buffer, 0, read);
+            }
+            return result.ToArray();
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
     }
 
     private static CancellationTokenSource Budget(CancellationToken ct, int seconds)

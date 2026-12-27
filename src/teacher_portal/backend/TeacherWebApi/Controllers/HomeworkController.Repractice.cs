@@ -11,9 +11,9 @@ public partial class HomeworkController
         [FromServices] PracticeProxy proxy, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
-        if (ResolveAuthorizedTeacherId() is not Guid teacher) return Forbidden("无权访问该学生");
+        if (await ResolveAuthorizedTeacherIdAsync(ct) is not Guid teacher) return Forbidden("无权访问该学生");
         var verified = await ResolveManagedStudentIdAsync(teacher, studentId.ToString(), ct);
-        var subjects = _subjectResolver.GetSubjectIds(User);
+        var subjects = await _subjectResolver.GetSubjectIdsAsync(User, ct);
         if (verified == null || !subjects.Any()) return Forbidden("无权访问该学生或学科");
         return await proxy.ForwardAsync(op, verified, teacher.ToString(), true, subjects, body, ct);
     }

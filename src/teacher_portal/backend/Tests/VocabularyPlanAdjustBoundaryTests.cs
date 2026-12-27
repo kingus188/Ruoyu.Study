@@ -271,8 +271,8 @@ public sealed class VocabularyPlanAdjustBoundaryTests
 
         public Factory()
         {
-            Teachers.Setup(d => d.IsTeacherByUserId(Teacher.ToString())).Returns(true);
-            Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([3]);
+            Teachers.Setup(d => d.IsTeacherByUserIdAsync(Teacher.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            Subjects.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync([3]);
             Students.Setup(s => s.FetchAsync(Teacher.ToString(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync([new StudentInfo { Id = Student.ToString(), Name = "Fixture" }]);
         }

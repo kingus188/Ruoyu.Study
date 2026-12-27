@@ -53,12 +53,7 @@ public class HomeworkController : ControllerBase
     {
         var learner = await _authz.ValidateAsync(User, studentId, ct);
         if (learner == null) return StudentAuthorizationService.Forbidden("无权下载该学生的作业");
-        using var response = await _proxy.ForwardWithPathAsync("GET",
-            $"api/homework/worksheets/{id}/download?studentId={Uri.EscapeDataString(learner)}", null, ct);
-        Response.Headers.CacheControl = "private, no-store";
-        if (!response.IsSuccessStatusCode) return StatusCode((int)response.StatusCode);
-        if (response.Content.Headers.ContentType?.MediaType != "application/pdf") return StatusCode(502);
-        return File(await response.Content.ReadAsByteArrayAsync(ct), "application/pdf");
+        return _proxy.WorksheetFile($"api/homework/worksheets/{id}/download?studentId={Uri.EscapeDataString(learner)}");
     }
 
     // GET /api/homework: list query.

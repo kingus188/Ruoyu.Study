@@ -27,7 +27,7 @@ test('the teacher homework filter keeps blank count pills while the first page l
 test('the student archive counts as loading from before its open-subject read', () => {
   const { script } = parts('src/user_portal/frontend/src/components/RecordList.vue')
   assert.doesNotMatch(script, /loadOpenSubjects\(\)\.then\(/, 'no gap between the subject read and the records read')
-  assert.match(script, /async function loadArchive\(\) \{\s*const version = listVersion\s*isLoading\.value = true\s*try \{\s*(if \(!props\.examId\) )?await loadOpenSubjects\(\)/)
+  assert.match(script, /async function loadArchive\(\) \{\s*cancelList\(\)\s*listRequest = new AbortController\(\)\s*const version = listVersion\s*isLoading\.value = true\s*try \{\s*(if \(!props\.examId\) )?await loadOpenSubjects\(listRequest\.signal\)/)
 })
 
 test('the exam archive loads into row placeholders with its upload slot already present', () => {

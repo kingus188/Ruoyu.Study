@@ -66,7 +66,24 @@ export interface CalendarViewModel {
   submissions: CalendarDay[]
 }
 
+export interface HomeworkCardDetail {
+  annotations?: HomeworkAnnotation[]
+  comments?: string
+  imageCount?: number
+  imagePaths?: string[]
+  submissionComments?: string | null
+  submittedAt?: string | null
+  score?: number | null
+  gradeValue?: number | null
+  reviewComments?: string | null
+  reviewedAt?: string | null
+}
+
+export type HomeworkCardProgress = Pick<StudentProgress, 'actualDays' | 'requiredDays'>
+
 export interface HomeworkListItem {
+  submissionSummary?: HomeworkCardDetail | null
+  submittedDays?: number | null
   id: string
   batchId?: string
   studentId: string

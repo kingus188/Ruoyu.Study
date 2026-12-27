@@ -11,7 +11,7 @@ public sealed class TeacherAnalysisReportsController(
 {
     protected override async Task<bool> MayReadAsync(Guid student, int? subject, CancellationToken ct)
     {
-        if (!subject.HasValue || !subjects.GetSubjectIds(User).Contains(subject.Value)) return false;
+        if (!subject.HasValue || !(await subjects.GetSubjectIdsAsync(User, ct)).Contains(subject.Value)) return false;
         try
         {
             return (await ExtractionReviewScope.LinkedStudentsAsync(User, students, ct)).Contains(student.ToString("D"));

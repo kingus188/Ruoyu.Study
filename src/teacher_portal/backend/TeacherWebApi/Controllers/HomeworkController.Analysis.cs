@@ -16,8 +16,8 @@ public partial class HomeworkController
         Guid file, [FromBody] ExerciseAssignment input, [FromServices] IHttpClientFactory clients,
         [FromServices] IConfiguration configuration, CancellationToken ct)
     {
-        var actor = ResolveAuthorizedTeacherId();
-        if (actor == null || !_subjectResolver.GetSubjectIds(User).Contains(subject) ||
+        var actor = await ResolveAuthorizedTeacherIdAsync(ct);
+        if (actor == null || !(await _subjectResolver.GetSubjectIdsAsync(User, ct)).Contains(subject) ||
             await ResolveManagedStudentIdAsync(actor.Value, student.ToString("D"), ct) == null)
             return Forbidden("无权为该学生布置此学科的练习");
         if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > 100 || input.Instructions?.Length > 2000)

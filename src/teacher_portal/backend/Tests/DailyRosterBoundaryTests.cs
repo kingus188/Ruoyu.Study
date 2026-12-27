@@ -121,9 +121,9 @@ public sealed partial class VocabularyOverviewBoundaryTests
     {
         using var factory = RosterFactory();
         factory.BatchRoster = true;
-        if (scenario == "non-teacher") factory.Teachers.Setup(d => d.IsTeacherByUserId(It.IsAny<string>())).Returns(false);
-        if (scenario == "no-english") factory.Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([1]);
-        if (scenario == "teacher-failure") factory.Teachers.Setup(d => d.IsTeacherByUserId(It.IsAny<string>())).Throws(new InvalidOperationException("secret"));
+        if (scenario == "non-teacher") factory.Teachers.Setup(d => d.IsTeacherByUserIdAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        if (scenario == "no-english") factory.Subjects.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync([1]);
+        if (scenario == "teacher-failure") factory.Teachers.Setup(d => d.IsTeacherByUserIdAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("secret"));
         if (scenario == "student-failure") factory.Students.Setup(s => s.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("secret"));
         using var client = factory.Client(scenario != "anonymous", scenario == "invalid-identity" ? "invalid" : null);
         using var response = await client.GetAsync(path);
