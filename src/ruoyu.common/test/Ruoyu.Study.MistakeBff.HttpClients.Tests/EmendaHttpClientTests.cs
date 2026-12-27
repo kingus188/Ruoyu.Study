@@ -36,7 +36,7 @@ public sealed class EmendaHttpClientTests
                 publication = new { revision = 3, publishedAt = DateTime.UtcNow, stale = true, actor = Canary },
                 document = new { version = 1, blocks = new[] { new { kind = "exam-score", line = 1, value = new { earned = 87 } } } },
                 sources = new { subject = 2, score = new { earned = 87 }, corrections = Array.Empty<object>(),
-                    originals = new[] { new { id = Guid.NewGuid(), position = 1, mime = "image/jpeg", path = Canary } }, job = Canary },
+                    originals = new[] { new { id = Guid.NewGuid(), position = 1, width = 20, height = 30, mime = "image/jpeg", path = Canary } }, job = Canary },
                 body = Canary, profile = "exam-analysis-v1"
             });
             response.Headers.Add("X-Emenda-Report-Version", "1");
@@ -49,6 +49,36 @@ public sealed class EmendaHttpClientTests
         Assert.Contains("\"earned\":87", json);
         Assert.Contains("\"stale\":true", json);
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call with { Action = ExamReportAction.Draft }, default));
+    }
+
+    [Theory]
+    [InlineData("duplicate")]
+    [InlineData("order")]
+    [InlineData("scope")]
+    [InlineData("freshness")]
+    public async Task ReportRejectsInconsistentPublication(string problem)
+    {
+        using var fixture = new EmendaSigningFixture();
+        using var signer = new EmendaStudentAssertionSigner(fixture.Options);
+        var call = new ExamReportCall(Guid.NewGuid(), Guid.NewGuid(), 2, null, ExamReportAction.Published);
+        var id = Guid.NewGuid();
+        object Page(Guid key, int position) => new { id = key, position, mime = "image/png", width = 23, height = 42 };
+        var publication = new JsonObject { ["revision"] = 3, ["publishedAt"] = DateTime.UtcNow };
+        if (problem != "freshness") publication["stale"] = false;
+        using var http = new HttpClient(new Handler(_ =>
+        {
+            var response = Response(new
+            {
+                publication, profile = "exam-analysis-v1", document = new { version = 1, blocks = Array.Empty<object>() },
+                sources = new { subject = problem == "scope" ? 3 : 2, score = new { }, corrections = Array.Empty<object>(),
+                    originals = new[] { Page(id, 1), Page(problem == "duplicate" ? id : Guid.NewGuid(), problem == "order" ? 3 : 2) } }
+            });
+            response.Headers.Add("X-Emenda-Report-Version", "1");
+            return response;
+        }));
+        var client = new EmendaHttpClient(http, fixture.Options, signer);
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call, default));
+        Assert.Equal(502, error.StatusCode);
     }
 
     [Theory]
