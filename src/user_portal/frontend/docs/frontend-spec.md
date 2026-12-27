@@ -793,3 +793,7 @@ Homework and the mistake book support the gesture. The mistake book refreshes up
 ## Agent questions
 
 The eligible learner's 收录 page exposes 学习问答. The dialog uses the portal session, current learner and, for teachers, an assigned subject. It supports history, scoped search, attachments, cancellation and explicit recovery. A change of selection invalidates pending responses. See [ADR 0047](../../../../docs/adr/0047-scoped-agent-questions.md).
+
+## Exam report reading
+
+Classified papers in 考试档案 use the [shared report reader](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#exam-report-reader). 试卷分析 shows authorized published versions and labels changes since publication. 关联错题 shows confirmed corrections from this paper. Families retain the existing results and mistake detail actions under 原卷与批注. Draft and publication actions are unavailable to families.

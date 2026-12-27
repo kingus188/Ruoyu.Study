@@ -636,3 +636,7 @@ Homework, the confirmed mistake archive and the daily class board support the ge
 ## Agent questions
 
 The eligible learner's 收录 page exposes 学习问答. The dialog uses the portal session, current learner and, for teachers, an assigned subject. It supports history, scoped search, attachments, cancellation and explicit recovery. A change of selection invalidates pending responses. See [ADR 0047](../../../../docs/adr/0047-scoped-agent-questions.md).
+
+## Exam report editing
+
+On classified exam details, the [shared report reader](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#exam-report-reader) sits beside the original and correction tabs. 编辑分析 loads the current teacher draft. Insert a reference at the selection, enter Markdown and a reason, then 保存草稿. Ctrl+Enter also saves. A conflicting save keeps the local text and displays the latest stored body for comparison. Choose a base explicitly before saving again. 预览已保存草稿 rechecks the version and evidence. Only 发布给学生 submits a publication request. The standard annotated PDF remains in the original view.
