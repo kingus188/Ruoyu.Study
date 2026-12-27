@@ -45,7 +45,24 @@ Use a provider that serves approved teaching resources and enable both `Mcp__Pro
 
 The gateway pins provider, package name, version, required grants and manifest digest in reviewed policy. It verifies the manifest and UTF-8 contents on each lookup. There is no shared content cache. Responses are private with zero lifetime, and the single-page skill catalog rejects cursors. If a provider ships an incompatible bundle, its skill disappears until the matching policy is admitted. Other packages and mistake readers remain independent.
 
-For a skill run, copy the entry’s `_meta["ruoyu.study/release"]` object into the same field on each `tools/call` request. Both transports check its version, digest, granted capabilities and current availability before forwarding. A stale pin returns an explicit incompatibility error. Existing unpinned family reads still work. No writes are enabled by this release.
+For a skill run, copy the entry’s `_meta["ruoyu.study/release"]` object into the same field on each `tools/call` request. Both transports check its version, digest, granted capabilities and current availability before forwarding. A stale pin returns an explicit incompatibility error. Existing unpinned family reads still work.
+
+The five Emenda exam packages use release 1.0.0, guide 1.0.0 and provider, annotation and report contracts v1. The checked-in policies in `RuoyuMcp` pin their exact manifest digests. Required reads control discovery. An optional action needs its own visible grant even with a matching pin. The main workflow covers the exam catalog. Grading, annotation, mistake analysis and review have separate action sets. Use the intersection with current `tools/list` for each run. The private analysis context attests only the action in its signed request.
+
+### Three-client rehearsal
+
+Point `RUOYU_TEST_EXAM_PACKAGES` at the absolute Emenda `src/Host/Mcp/Skills` directory and run `dotnet test UserPortal.sln -c Release --filter FullyQualifiedName~RehearseExamAsync` under the user backend. A missing or changed file fails the release check. With the variable unset the same tests use generated packages to keep CI independent of another checkout.
+
+The six cases run through the device flow and gateway. Native calls use revision 2026-07-28. The SDK fallback reads each file as a tool. The local client compares its installed release against discovery. A private provider double stands in for persistence, image bytes and domain validation. Actual rendering, transaction safety and evidence validation have separate Emenda tests. No live accounts, model calls or student data are required.
+
+| Synthetic case | Originals | Red marks | Reviewed | School result |
+| --- | ---: | ---: | ---: | ---: |
+| Physics | 14 | 169 | 10 | 101/118 |
+| Chemistry | 10 | 120 | 7 | 58/100 |
+
+Compare page identity, mark documents, final and reference answers, evidence, confirmed IDs, exact own-revision read-back and totals. Each client can use different headings. The exercise replays a completed chunk, resumes only pending pairs, retries a lost draft receipt, denies preview writes and revokes both devices. Keep run records to versions, counts and outcomes.
+
+Review teaching separately. For the synthetic circuit, the bypassed resistor must be excluded and 0.3 A must reproduce 6 V across 20 Ω. For the precipitation example, keep calcium carbonate intact and verify atoms and charge after canceling spectator ions. Check that the explanation starts at the mistaken step and the learner can apply the proposed check independently. Repeated copies in the volume fixture exercise identity handling only. Inspect real crop alignment and legibility separately before any pilot.
 
 To exercise the exact Emenda release, set `RUOYU_TEST_SUMMARY_PACKAGE` to its absolute built package directory and run `dotnet test UserPortal.sln -c Release --filter FullyQualifiedName~McpGatewayTests`. Without the variable the tests use a synthetic package.
 

@@ -17,7 +17,7 @@ using Xunit;
 
 namespace WebApi.Tests;
 
-public sealed class McpGatewayTests
+public sealed partial class McpGatewayTests
 {
     private static void Login(HttpClient http, string owner)
     {
@@ -270,6 +270,7 @@ public sealed class McpGatewayTests
         public Action? AfterCall { get; set; }
         public bool Fail { get; set; }
         public SkillFixture Package { get; } = new();
+        public ExamScenario? Paper { get; set; }
         public int Requests;
         public Guid ImageId { get; private set; }
 
@@ -300,12 +301,13 @@ public sealed class McpGatewayTests
             else if (rpc.GetProperty("method").GetString() == "resources/list")
             {
                 Assert.Equal("resources/list", operation);
-                result = Package.Resources();
+                result = Paper?.Resources() ?? Package.Resources();
             }
             else if (rpc.GetProperty("method").GetString() == "resources/read")
             {
                 Assert.Equal("resources/read", operation);
-                result = Package.Read(parameters.GetProperty("uri").GetString()!);
+                var uri = parameters.GetProperty("uri").GetString()!;
+                result = Paper?.Read(uri) ?? Package.Read(uri);
             }
             else if (rpc.GetProperty("method").GetString() == "tools/list")
             {
@@ -324,7 +326,14 @@ public sealed class McpGatewayTests
                 Assert.Equal("tools/call", rpc.GetProperty("method").GetString());
                 var name = parameters.GetProperty("name").GetString();
                 if (discovery) Assert.Equal(name, operation);
-                if (name == "save_exam_report")
+                if (Paper != null)
+                {
+                    Assert.NotNull(delegation);
+                    var data = Paper.Call(name!, parameters.GetProperty("arguments"));
+                    if (data == null) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                    result = new { content = new[] { new { type = "text", text = JsonSerializer.Serialize(new { success = true, data }) } } };
+                }
+                else if (name == "save_exam_report")
                 {
                     if (Fail) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
                     Assert.NotNull(delegation);

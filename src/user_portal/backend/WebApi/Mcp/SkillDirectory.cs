@@ -25,13 +25,16 @@ internal sealed class SkillDirectory(ProviderRouter router, ILogger<SkillDirecto
         Tool("get_skill_reference", "Read a listed skill reference by URI and its pinned manifest digest.", "uri", "sha256")
     ];
 
-    internal async Task<SkillPackage[]> AvailableAsync(ProviderAccess access, IList<Tool> visible, CancellationToken ct)
+    internal async Task<SkillPackage[]> AvailableAsync(ProviderAccess access, IList<Tool> visible, CancellationToken ct,
+        string? operation = null)
     {
         var permissions = visible.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
         var packages = new List<SkillPackage>();
         foreach (var source in router.SkillSources)
         foreach (var policy in source.Releases)
         {
+            if (operation != null && (!permissions.Contains(operation) ||
+                !(policy.Required.Contains(operation) || policy.Optional?.Contains(operation) == true))) continue;
             if (policy.Required.Length == 0 || !policy.Required.All(permissions.Contains) ||
                 !policy.Required.All(access.Grant.Tools.Contains)) continue;
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -56,9 +59,8 @@ internal sealed class SkillDirectory(ProviderRouter router, ILogger<SkillDirecto
         if (request.Meta?.TryGetPropertyValue("ruoyu.study/release", out var pin) == true)
         {
             var visible = await router.ListAsync(access, [], null, ct);
-            var packages = await AvailableAsync(access, visible.Tools, ct);
+            var packages = await AvailableAsync(access, visible.Tools, ct, request.Name);
             if (pin is not JsonObject release || !packages.Any(p =>
-                p.Release.Required.Contains(request.Name) &&
                 JsonNode.DeepEquals(release["version"], JsonValue.Create(p.Release.Version)) &&
                 JsonNode.DeepEquals(release["sha256"], JsonValue.Create(p.Release.Digest))))
                 return new CallToolResult

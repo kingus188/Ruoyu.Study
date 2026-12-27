@@ -43,7 +43,7 @@ internal sealed class SkillFixture
     public object Read(string uri) => new { contents = new[] { new { uri, text = Damaged ? "invalid" : contents[uri] } } };
 
     internal static async Task<JsonElement> NativeAsync(HttpClient http, string method, string? uri, CancellationToken ct,
-        string? cursor = null, bool mismatch = false)
+        string? cursor = null, bool mismatch = false, CallToolRequestParams? call = null)
     {
         var args = new Dictionary<string, object>
         {
@@ -55,6 +55,12 @@ internal sealed class SkillFixture
             }
         };
         if (uri != null) args["uri"] = uri;
+        if (call != null)
+        {
+            args["name"] = call.Name;
+            args["arguments"] = call.Arguments!;
+            ((Dictionary<string, object>)args["_meta"])["ruoyu.study/release"] = call.Meta!["ruoyu.study/release"]!;
+        }
         if (cursor != null) args["cursor"] = cursor;
         using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
         {
@@ -62,6 +68,7 @@ internal sealed class SkillFixture
         };
         request.Headers.Add("MCP-Protocol-Version", SkillProtocol.Revision);
         request.Headers.Add("Mcp-Method", method);
+        if (call != null) request.Headers.Add("Mcp-Name", call.Name);
         if (method == "resources/read") request.Headers.Add("Mcp-Name", mismatch ? "wrong" : uri);
         using var response = await http.SendAsync(request, ct);
         Assert.Equal(mismatch ? HttpStatusCode.BadRequest : HttpStatusCode.OK, response.StatusCode);
