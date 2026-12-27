@@ -9,22 +9,38 @@ public sealed class McpGrants
     internal sealed record Grant(Guid Id, string Owner, string StudentId, string? Phone,
         string[] Tools, string DeviceSuffix)
     {
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool Pending { get; init; }
         public override string ToString() => Id.ToString();
     }
-    private sealed record Pairing(string DeviceHash, DateTimeOffset Deadline, Grant? Approved = null);
-    private readonly object gate = new();
+    private sealed record Pairing(string DeviceHash, DateTimeOffset Deadline, Grant? Approved = null, bool Replace = false);
+    private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly PostgresMcpGrants? postgres;
     private readonly Dictionary<string, Pairing> pending = [];
     private readonly TimeProvider clock;
     private readonly string path;
     private Dictionary<string, Grant> active;
 
-    public McpGrants(TimeProvider clock, IWebHostEnvironment environment)
-        : this(clock, Path.Combine(environment.ContentRootPath, "mcp-data")) { }
+    public McpGrants(TimeProvider clock, IWebHostEnvironment environment, IConfiguration config)
+        : this(clock, Path.Combine(environment.ContentRootPath, "mcp-data"), config.GetConnectionString("Mcp")) { }
 
-    internal McpGrants(TimeProvider clock, string directory)
+    internal Task InitializeAsync(CancellationToken ct) =>
+        postgres?.InitializeAsync(path, ct) ?? Task.CompletedTask;
+
+    internal McpGrants(TimeProvider clock, string directory, string? connectionString = null)
     {
         this.clock = clock;
         path = Path.Combine(directory, "grants.json");
+        if (connectionString is not null)
+        {
+            if (string.IsNullOrWhiteSpace(connectionString))
+                throw new InvalidOperationException("ConnectionStrings:Mcp must not be empty.");
+            postgres = new PostgresMcpGrants(connectionString);
+            active = [];
+            return;
+        }
+        if (File.Exists(path + ".migrated"))
+            throw new InvalidOperationException("Restore ConnectionStrings:Mcp for migrated grants.");
         active = File.Exists(path)
             ? JsonSerializer.Deserialize<Dictionary<string, Grant>>(File.ReadAllBytes(path))
                 ?? throw new InvalidDataException("Invalid MCP grant store.")
@@ -57,9 +73,10 @@ public sealed class McpGrants
             if (entry.Value.Deadline <= now) pending.Remove(entry.Key);
     }
 
-    internal IResult Begin()
+    internal async Task<IResult> BeginAsync(CancellationToken ct)
     {
-        lock (gate)
+        await gate.WaitAsync(ct);
+        try
         {
             Prune();
             if (pending.Count >= 512) return Results.StatusCode(429);
@@ -69,68 +86,122 @@ public sealed class McpGrants
             do { code = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)); } while (!pending.TryAdd(code, pairing));
             return Results.Ok(new { code, device, expiresIn = 300, interval = 5, endpoint = "/mcp" });
         }
+        finally { gate.Release(); }
     }
 
-    internal bool Approve(string code, Grant grant)
+    internal async Task<bool> ApproveAsync(string code, Grant grant, bool replace, CancellationToken ct)
     {
-        lock (gate)
+        await gate.WaitAsync(ct);
+        try
         {
             Prune();
             if (!pending.TryGetValue(code, out var pairing) || pairing.Approved != null)
                 return false;
-            pending[code] = pairing with { Approved = grant };
+            if (replace)
+            {
+                var previous = (await ActiveAsync(grant.Owner, ct)).SingleOrDefault(g => g.Id == grant.Id);
+                if (previous == null || previous.StudentId != grant.StudentId
+                    || !previous.Tools.Order().SequenceEqual(grant.Tools.Order())
+                    || pending.Values.Any(p => p.Approved?.Id == grant.Id)) return false;
+                grant = grant with { Tools = previous.Tools };
+                if (pairing.Deadline <= clock.GetUtcNow()) return false;
+            }
+            pending[code] = pairing with { Approved = grant, Replace = replace };
             return true;
         }
+        finally { gate.Release(); }
     }
 
-    internal IResult Redeem(string code, string device)
+    internal async Task<IResult> RedeemAsync(string code, string device, CancellationToken ct)
     {
-        lock (gate)
+        await gate.WaitAsync(ct);
+        try
         {
             Prune();
             if (!pending.TryGetValue(code, out var pairing) || pairing.DeviceHash != Hash(device)) return Results.Unauthorized();
             if (pairing.Approved is not { } grant) return Results.StatusCode(202);
-            if (active.Count >= 4096) return Results.StatusCode(429);
+
             var token = "rmcp_" + Secret();
-            Save(new Dictionary<string, Grant>(active) { [Hash(token)] = grant });
+            if (postgres != null)
+            {
+                if (!await postgres.SaveAsync(Hash(token), grant, pairing.Replace, ct))
+                {
+                    if (!pairing.Replace) return Results.StatusCode(429);
+                    pending.Remove(code);
+                    return Results.Unauthorized();
+                }
+            }
+            else
+            {
+                var updated = new Dictionary<string, Grant>(active);
+                if (pairing.Replace)
+                {
+                    var old = active.SingleOrDefault(p => p.Value.Id == grant.Id && p.Value.Owner == grant.Owner);
+                    if (old.Key == null) return Results.Unauthorized();
+                    updated.Remove(old.Key);
+                }
+                if (updated.Count >= 4096) return Results.StatusCode(429);
+                updated.Add(Hash(token), grant);
+                Save(updated);
+            }
             pending.Remove(code);
             return Results.Ok(new { token, grant.Id, grant.Tools, endpoint = "/mcp" });
         }
+        finally { gate.Release(); }
     }
 
-    internal Grant? Find(string token)
+    internal async Task<Grant?> FindAsync(string token, CancellationToken ct)
     {
-        lock (gate)
+        var digest = Hash(token);
+        if (postgres != null) return (await postgres.ReadAsync(null, digest, ct)).SingleOrDefault();
+        await gate.WaitAsync(ct);
+        try
         {
-            return active.GetValueOrDefault(Hash(token));
+            return active.GetValueOrDefault(digest);
         }
+        finally { gate.Release(); }
     }
 
-    internal Grant[] List(string owner)
+    private Task<Grant[]> ActiveAsync(string owner, CancellationToken ct) =>
+        postgres?.ReadAsync(owner, null, ct) ?? Task.FromResult(active.Values.Where(g => g.Owner == owner).ToArray());
+
+    internal async Task<Grant[]> ListAsync(string owner, CancellationToken ct)
     {
-        lock (gate)
+        await gate.WaitAsync(ct);
+        try
         {
             Prune();
-            return active.Values.Concat(pending.Values.Select(p => p.Approved).OfType<Grant>())
-                .Where(g => g.Owner == owner).ToArray();
+            var approvals = pending.Values.Select(p => p.Approved).OfType<Grant>().Where(g => g.Owner == owner).ToArray();
+            var waiting = approvals.Select(g => g.Id).ToHashSet();
+            return (await ActiveAsync(owner, ct)).Where(g => !waiting.Contains(g.Id))
+                .Concat(approvals.Select(g => g with { Pending = true })).ToArray();
         }
+        finally { gate.Release(); }
     }
 
-    internal bool Revoke(string owner, Guid id)
+    internal async Task<bool> RevokeAsync(string owner, Guid id, CancellationToken ct)
     {
-        lock (gate)
+        await gate.WaitAsync(ct);
+        try
         {
-            foreach (var entry in active)
+            var removed = false;
+            if (postgres != null) removed = await postgres.RevokeAsync(owner, id, ct);
+            else
             {
-                if (entry.Value.Id != id || entry.Value.Owner != owner) continue;
-                var updated = new Dictionary<string, Grant>(active);
-                updated.Remove(entry.Key);
-                Save(updated);
-                return true;
+                var old = active.SingleOrDefault(p => p.Value.Id == id && p.Value.Owner == owner);
+                if (old.Key != null)
+                {
+                    var updated = new Dictionary<string, Grant>(active);
+                    updated.Remove(old.Key);
+                    Save(updated);
+                    removed = true;
+                }
             }
             foreach (var entry in pending)
-                if (entry.Value.Approved is { } grant && grant.Id == id && grant.Owner == owner) return pending.Remove(entry.Key);
-            return false;
+                if (entry.Value.Approved is { } grant && grant.Id == id && grant.Owner == owner)
+                    removed |= pending.Remove(entry.Key);
+            return removed;
         }
+        finally { gate.Release(); }
     }
 }
