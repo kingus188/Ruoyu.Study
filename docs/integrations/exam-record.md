@@ -14,11 +14,11 @@ The domain body is owned by Emenda: [ExamRecords.md](https://github.com/philfanz
 
 All three operations use version 1 of the existing exam envelope:
 
-- Arguments are a single closed JSON object containing required `examId` (canonical UUID of the archived exam), `requestId` (canonical UUID of the dispatch) and `payload` (a JSON object encoded as a string, at most 48,000 characters). No other argument is accepted.
+- Arguments are a single closed JSON object containing required `examId` (canonical UUID of the archived exam), `requestId` (canonical UUID of the logical write, preserved across every dispatch and retry of that write) and `payload` (a JSON object encoded as a string, at most 48,000 characters). No other argument is accepted.
 - `maxRequestBytes` is 60,000; `timeoutSeconds` is 45; the complete HTTP message stays within the existing 64 KiB gateway envelope. A provider descriptor entry must match these limits and the exact closed input schema of the existing exam operations in [emenda.exam.v1.json](../../src/user_portal/backend/WebApi/Mcp/Contracts/emenda.exam.v1.json).
 - The payload is one JSON object with no duplicate property names and depth at most 32. No identity key is accepted anywhere inside it, case-insensitively at any depth, including arrays: `actor`, `actorId`, `teacherId`, `reviewerId`, `accountId`, `student`, `studentId`, `learner`, `learnerId`, `grantId`, `caller`, `examId`, `subject`, `subjectId`, `operation`. The gateway rejects a violating payload before delegation; the provider rejects it independently.
 - The gateway resolves the learner from the current grant and the subject from trusted archive records. It binds grant, account, exam, subject, `requestId`, invocation and the lowercase SHA-256 of the UTF-8 payload string in the existing delegation format `v1.<grant>.<account>.<exam>.<subject>.<requestId>.<invocation>.<payloadDigest>` and signs the exact purpose `mcp-exam:<operation>:<delegation>`.
-- Every dispatch of every part, commit, receipt or retry has its own `requestId` and invocation identity, and every dispatch rechecks the current grant, learner link, staff subject assignment and authorized exam. Preserve the exact payload string across a retry of the same dispatch.
+- One `requestId` is preserved across the entire logical write — begin, every part, commit, receipt lookup and any retry of the same dispatch — as required by the [Ruoyu MCP contract](../../src/user_portal/docs/Integration/Mcp.md) and the Emenda [provider transport](https://github.com/philfanzhou/Emenda/blob/main/docs/Integration/ExamAnalysisProvider.md#private-submission-transport), while every dispatch carries its own fresh `invocation` identity. Every dispatch rechecks the current grant, learner link, staff subject assignment and authorized exam. Preserve the exact payload string across a retry of the same dispatch.
 
 Every non-denial response carries the common members `contractId` (the string `ruoyu.study/exam-record/v1`), `operation` (the public tool name) and `versions`:
 
@@ -103,7 +103,7 @@ Rollback runs in the reverse order: disable or remove gateway record admission f
 | Present v1 | Admitted v1 | Granted client | Operations proceed under the authorization matrix below. |
 | Present changed schema, effect, permission, version or limits | Admitted v1 | Any | The record capability fails admission; none of the three tools is exposed; legacy operations continue. |
 | Present v1 | Admitted v1 | Unsupported document, rule or bundle combination | The operation fails safely with the matching diagnostic and `versions`; no partial read, mutation or staging occurs. |
-| Present v1, unavailable or timed out | Admitted v1 | Granted client | The call gets a scoped unavailable result; other providers continue. A write with an unknown outcome is reconciled by identical retry with the same request key or by receipt lookup, never by a new key. |
+| Present v1, unavailable or timed out | Admitted v1 | Granted client | The call gets a scoped unavailable result; other providers continue. A write with an unknown outcome is reconciled by identical retry under the same `requestId` and request key, or by receipt lookup, never under a new request key or `requestId`. |
 | Present v1, permission revoked mid-operation | Admitted v1 | Granted client | The next dispatch, commit or receipt lookup receives `record_unavailable`; staged data never commits. |
 
 ## Operation: `emenda_get_exam_record`
@@ -213,7 +213,7 @@ The closed payload for a direct save has required `expectedRevision` (integer at
 
 ### Staged save input
 
-A save whose serialized delta exceeds the direct payload limit uses bounded chunks. The staged body is the UTF-8 JSON encoding of the complete `delta` object once, whose bytes are split across parts with no re-encoding. Limits: whole body at most 4 MiB (4,194,304 bytes), each part at most 24,576 raw bytes, at most eight active sessions per paper, session expiry 30 minutes, and a sweep every five minutes removes expired sessions. A part is encoded with unpadded Base64URL (standard Base64 is accepted), and every digest is a 64-character lower-case SHA-256 of the raw bytes.
+A save whose serialized delta exceeds the direct payload limit uses bounded chunks. `begin`, every `part`, `commit` and receipt lookup are dispatches of one logical write: they share its envelope `requestId` and its payload `requestKey`, while each dispatch carries its own fresh `invocation` identity. The staged body is the UTF-8 JSON encoding of the complete `delta` object once, whose bytes are split across parts with no re-encoding. Limits: whole body at most 4 MiB (4,194,304 bytes), each part at most 24,576 raw bytes, at most eight active sessions per paper, session expiry 30 minutes, and a sweep every five minutes removes expired sessions. A part is encoded with unpadded Base64URL (standard Base64 is accepted), and every digest is a 64-character lower-case SHA-256 of the raw bytes.
 
 | Stage payload | Members | Result |
 | --- | --- | --- |
@@ -241,7 +241,7 @@ A save whose serialized delta exceeds the direct payload limit uses bounded chun
 | `remainingGaps` | Gaps that remain inside the submitted scope; full coverage and gaps require `emenda_get_exam_record`. |
 | `completedAt` | Service-supplied ISO 8601 completion time. |
 
-The receipt never echoes the paper, response text, learner identity, credentials or private paths. A receipt is scoped to the actor, grant, learner, exam, subject, operation, request key and content digest that created it; lookup by another actor, grant or scope returns the same outcome as an unknown key and reveals nothing. A different authorized actor resumes by reading the saved revision under its own grant and retrying only missing work under a new request key; it never looks up another actor's receipt. After a lost reply, reconcile with receipt lookup or an identical retry of the same request key and content; never switch keys to work around an ambiguous result.
+The receipt never echoes the paper, response text, learner identity, credentials or private paths. A receipt is scoped to the actor, grant, learner, exam, subject, operation, request key and content digest that created it; lookup by another actor, grant or scope returns the same outcome as an unknown key and reveals nothing. A different authorized actor resumes by reading the saved revision under its own grant and retrying only missing work under a new request key; it never looks up another actor's receipt. After a lost reply, reconcile with receipt lookup or an identical retry of the same `requestId`, request key and exact payload string, each with its own fresh `invocation`; never switch keys or `requestId` to work around an ambiguous result.
 
 ## Candidate record reference
 

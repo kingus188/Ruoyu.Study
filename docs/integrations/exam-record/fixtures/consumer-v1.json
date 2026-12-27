@@ -486,7 +486,7 @@
             "tool": "emenda_save_exam_record",
             "arguments": {
               "examId": "10000000-0000-4000-8000-000000000001",
-              "requestId": "20000000-0000-4000-8000-000000000021",
+              "requestId": "20000000-0000-4000-8000-000000000020",
               "payload": "{\"stage\":\"part\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"part\":0,\"data\":\"eyJldmlkZW5jZSI6W3siaWQiOiJldi0xIiwicGFnZUlkIjoiYTAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwic291cmNlVmVyc2lvbiI6ImFyY2hpdmUtdjEiLCJzb3VyY2VEaWdlc3QiOiIxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIiwibG9jYXRvciI6eyJraW5kIjoicGFnZSJ9fV0sInF1ZXN0aW9ucyI6W3sicmVmIjoicTEiLCJwYXBlclNlY3Rpb24iOnsidmFsdWUiOiJBIiwib3JpZ2luIjoidHJhbnNjcmlwdGlvbiIsImV2aWRlbmNlIjpbImV2LTEiXX0sInByaW50ZWROdW1iZXIiOnsidmFsdWUiOiIyIiwib3JpZ2luIjoidHJhbnNjcmlwdGlvbiIsImV2aWRlbmNlIjpbImV2LTEiXX0sInJlc3BvbnNlUG9zaXRpb25zIjpbeyJyZWYiOiJxMS5yMSIsInJlc3BvbnNlIjp7InN0YXRlIjp7InZhbHVlIjoiYmxhbmtfYW5zd2VyX2xpbmUiLCJvcmlnaW4iOiJ0cmFuc2NyaXB0aW9uIiwiZXZpZGVuY2UiOlsiZXYtMSJdfX19XX1dfQ\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
             }
           },
@@ -504,7 +504,7 @@
             "tool": "emenda_save_exam_record",
             "arguments": {
               "examId": "10000000-0000-4000-8000-000000000001",
-              "requestId": "20000000-0000-4000-8000-000000000022",
+              "requestId": "20000000-0000-4000-8000-000000000020",
               "payload": "{\"stage\":\"commit\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
             }
           },
@@ -522,7 +522,7 @@
             "tool": "emenda_save_exam_record",
             "arguments": {
               "examId": "10000000-0000-4000-8000-000000000001",
-              "requestId": "20000000-0000-4000-8000-000000000023",
+              "requestId": "20000000-0000-4000-8000-000000000020",
               "payload": "{\"stage\":\"receipt\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
             }
           },
@@ -539,7 +539,7 @@
       "assertions": [
         "The session is bound to operation, learner, exam, actor, expected revision, size, expiry and whole-body digest.",
         "A partial chunk never becomes a record; only commit after the complete digest and length validates.",
-        "Each part, commit and receipt lookup is a separate signed invocation with its own requestId and invocation.",
+        "Each part, commit and receipt lookup shares the logical write's requestId and is a separate signed invocation with its own invocation.",
         "The receipt is returned for the actor's own authorized request and replay returns the original receipt."
       ]
     },

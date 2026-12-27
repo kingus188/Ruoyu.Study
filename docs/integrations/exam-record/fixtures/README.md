@@ -3,7 +3,7 @@
 Synthetic interface fixtures for the [exam record MCP contract](../../exam-record.md) under [ADR-0053](../../../adr/0053-exam-record-mcp-contract.md). Both files carry the same contract identifier `ruoyu.study/exam-record/v1` and contract version `1`.
 
 - [Consumer fixtures](consumer-v1.json) describe public `/mcp` calls, the required grants, the gateway allow/deny decision and, for allowed cases, the provider case whose result the consumer receives.
-- [Provider fixtures](provider-v1.json) contain the three reviewed descriptor entries, the private delegated request for each case and the expected provider result. Cases with `steps` represent one logical staged save: each step has its own envelope `requestId` and delegation invocation while the payload `requestKey` stays constant.
+- [Provider fixtures](provider-v1.json) contain the three reviewed descriptor entries, the private delegated request for each case and the expected provider result. Cases with `steps` represent one logical staged save: every step shares the envelope `requestId` and payload `requestKey`, while each dispatch carries its own delegation `invocation`.
 
 Paired cases share `caseId` and identical public arguments. `expected.publicResultCase` or `expected.publicResultStep` on a consumer case resolves to the matching provider result. Cases are independent scenarios; the same synthetic exam may appear with alternative revision histories. All identifiers, answers, timestamps and digests are synthetic; no real student material, names, identifiers or private paths are present.
 
