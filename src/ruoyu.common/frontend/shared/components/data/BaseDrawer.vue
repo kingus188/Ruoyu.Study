@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <Transition name="modal">
-      <div v-if="visible" class="drawer-overlay" @click="handleOverlayClick">
+      <div v-if="visible" class="drawer-overlay" @pointerdown="pressedInside = $event.target !== $event.currentTarget" @click="handleOverlayClick">
         <div
           ref="drawerRef"
           class="drawer-container"
@@ -87,8 +87,10 @@ const close = () => {
   emit('close')
 }
 
+/** Selecting text and letting go outside the panel is a click on the backdrop to the browser, but not a wish to close. */
+const pressedInside = ref(false)
 const handleOverlayClick = (e: MouseEvent) => {
-  if (e.target === e.currentTarget) {
+  if (e.target === e.currentTarget && !pressedInside.value) {
     close()
   }
 }
@@ -107,13 +109,15 @@ watch(() => props.visible, async visible => {
   await nextTick()
   const drawer = drawerRef.value
   if (!props.visible || !drawer) return
-  // Avoid opening the virtual keyboard over the method picker.
-  const initial = window.matchMedia('(pointer: fine)').matches
-    ? drawer.querySelector<HTMLElement>('[data-initial-focus]') : null
+  // On a touch screen a field would open the virtual keyboard over the drawer; a heading does not.
+  const wanted = drawer.querySelector<HTMLElement>('[data-initial-focus]')
+  const initial = wanted && (!wanted.matches('input, textarea, select') || window.matchMedia('(pointer: fine)').matches) ? wanted : null
   ;(initial ?? drawer).focus({ preventScroll: true })
 }, { immediate: true })
 
 const handleEscapeKey = (e: KeyboardEvent) => {
+  // Escape that ends an input method's composition belongs to the text being typed.
+  if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Escape' && props.visible && !document.querySelector('dialog:modal')) {
     close()
   }
@@ -122,15 +126,20 @@ const handleEscapeKey = (e: KeyboardEvent) => {
 const trapTab = (e: KeyboardEvent) => {
   const drawer = drawerRef.value
   if (e.key !== 'Tab' || !props.visible || !drawer || document.querySelector('dialog:modal')) return
+  // Another drawer, a picture preview or a dialog opened from this one has the keyboard until it closes.
+  const layer = document.activeElement?.closest('.drawer-overlay, .image-preview-overlay, [role="dialog"]')
+  if (layer && !layer.contains(drawer) && !drawer.contains(layer)) return
+  if (Array.from(document.querySelectorAll('.drawer-overlay')).pop()?.contains(drawer) === false) return
   const controls = Array.from(drawer.querySelectorAll<HTMLElement>(
     'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]'
   )).filter(el => el.tabIndex >= 0 && el.getClientRects().length)
-  const index = controls.indexOf(document.activeElement as HTMLElement)
-  if (index < 0 || (e.shiftKey ? index === 0 : index === controls.length - 1)) {
-    e.preventDefault()
-    const next = controls[e.shiftKey ? controls.length - 1 : 0]
-    ;(next ?? drawer).focus()
-  }
+  // Inside the drawer the browser moves on by itself, also from a menu item outside the tab order; only the ends wrap.
+  const active = document.activeElement
+  const ahead = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING
+  if (active && drawer.contains(active) && controls.some(el => active.compareDocumentPosition(el) & ahead)) return
+  e.preventDefault()
+  const next = controls[e.shiftKey ? controls.length - 1 : 0]
+  ;(next ?? drawer).focus()
 }
 
 watch(() => props.visible, visible => {
@@ -146,12 +155,13 @@ watch(() => props.dismissalLocked, locked => {
 
 onMounted(() => {
   document.addEventListener('keydown', handleEscapeKey)
-  if (props.dialogLabel) document.addEventListener('keydown', trapTab)
+  // Captured, so a menu that closes on Tab has not yet removed the item the key was pressed on.
+  if (props.dialogLabel) document.addEventListener('keydown', trapTab, true)
 })
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleEscapeKey)
-  document.removeEventListener('keydown', trapTab)
+  document.removeEventListener('keydown', trapTab, true)
   restoreFocus()
   resetDrag()
   // Safety: release the scroll lock if the component is destroyed while

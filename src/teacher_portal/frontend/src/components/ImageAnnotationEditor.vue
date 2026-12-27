@@ -28,21 +28,9 @@
           <button v-if="saveStatus === 'failed' && !conflict" type="button" class="save-retry" @click="save">重试</button>
         </div>
         <HomeworkPageNotes v-if="!exam && ready" :key="pageKey" :marks="marks" />
-        <CloseButton variant="quiet" class="close" :disabled="saving" title="关闭（Esc）" aria-label="关闭" @click="requestClose" />
+        <CloseButton variant="quiet" class="close" title="关闭（Esc）" aria-label="关闭" @click="requestClose" />
       </header>
 
-      <div v-if="conflict" class="conflict" role="alert">
-        <template v-if="confirmReload">
-          重新加载会丢失本页未保存的批注。
-          <button type="button" @click="confirmReload = false">取消</button>
-          <button type="button" @click="load">确认放弃并重新加载</button>
-        </template>
-        <template v-else>
-          此页已在别处修改，本地修改未保存。
-          <button type="button" @click="confirmReload = true">放弃本地修改并重新加载</button>
-        </template>
-      </div>
-      <div v-else-if="saveError && saveStatus === 'failed'" role="alert" class="save-error">{{ saveError }}</div>
       <div class="toolbar" role="toolbar" aria-label="批改工具">
         <div class="tool-group mode-tools segment">
           <button class="icon-button" :class="{ active: tool === 'pan' }" :aria-pressed="tool === 'pan'" :disabled="!ready" title="拖动（H）" aria-label="拖动" @click="activateTool('pan')">
@@ -69,7 +57,7 @@
           </button>
           <div v-if="styleOpen" id="annotation-style-panel" class="style-panel" role="group" aria-label="批注样式">
             <p class="style-label">颜色</p>
-            <div class="swatches" role="radiogroup" aria-label="批注颜色">
+            <div class="swatches" role="radiogroup" aria-label="批注颜色" @keydown="handleSwatchKey">
               <button
                 v-for="option in colorOptions"
                 :key="option.value"
@@ -77,6 +65,7 @@
                 class="swatch"
                 role="radio"
                 :aria-checked="color === option.value"
+                :tabindex="color === option.value || (isCustomColor && option === colorOptions[0]) ? 0 : -1"
                 :aria-label="option.label"
                 :title="option.label"
                 :style="{ '--swatch': option.value }"
@@ -106,6 +95,27 @@
       </div>
 
       <main class="editor-main">
+        <!-- Floats over the picture: a save can fail while the teacher is writing, and nothing may move under the pen. -->
+        <div v-if="conflict" class="editor-notice conflict" role="alert">
+          <template v-if="confirmReload">
+            <span>重新加载会丢失本页未保存的批注。</span>
+            <button type="button" class="is-main" @click="confirmReload = false">取消</button>
+            <button type="button" @click="load()">确认放弃并重新加载</button>
+          </template>
+          <template v-else>
+            <span>此页已在别处修改，本地修改未保存。</span>
+            <button type="button" @click="confirmReload = true">放弃本地修改并重新加载</button>
+          </template>
+        </div>
+        <div v-else-if="waitingFor && saving" role="status" class="editor-notice waiting">
+          <span v-if="slowSave">批注还没存好，现在{{ waitingFor.page === undefined ? '关闭' : '换一张' }}的话，最后几处可能存不上。</span>
+          <span v-else>正在保存批注，存好后自动{{ waitingFor.page === undefined ? '关闭' : '换一张' }}。</span>
+          <button v-if="slowSave" type="button" @click="discardAndLeave">不等了，直接{{ waitingFor.page === undefined ? '关闭' : '换一张' }}</button>
+        </div>
+        <div v-else-if="saveError && saveStatus === 'failed'" role="alert" class="editor-notice save-error">
+          <span>{{ saveError }}<template v-if="leaving">，这页的批注还没存上。</template></span>
+          <button v-if="leaving" type="button" @click="discardAndLeave">放弃未保存的批注，{{ leaving.page === undefined ? '关闭' : '换一张' }}</button>
+        </div>
         <div v-if="loadError" class="editor-load-error" role="alert">
           <span class="editor-load-error-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5" /><path d="m3 3 18 18" /></svg>
@@ -113,7 +123,7 @@
           <h2>原图加载失败</h2>
           <p>暂时无法读取原图或批注，请重试或关闭批改界面。</p>
           <div class="editor-load-error-actions">
-            <button type="button" @click="load">重试</button>
+            <button type="button" @click="load()">重试</button>
             <button type="button" class="secondary" @click="requestClose">关闭</button>
           </div>
         </div>
@@ -123,6 +133,7 @@
           class="canvas-shell"
           :class="{ 'has-pager': imageCount > 1 }"
           :style="{ paddingTop: `${shellPaddingTop}px` }"
+          @scroll="resetScroll"
           @wheel.prevent="handleWheel"
           @pointerdown="pointerDown"
           @pointermove="pointerMove"
@@ -167,19 +178,21 @@
               @pointerup.stop
               @wheel.stop
             >
-              <input
+              <textarea
                 ref="textInputRef"
                 v-model="textDraft.value"
                 class="text-draft-input"
-                :style="{ width: `${textDraftWidth}em` }"
+                :style="{ width: `${textLayout?.width ?? 5}em` }"
+                :rows="textLayout?.lines.length || 1"
                 maxlength="200"
                 placeholder="输入批注"
                 aria-label="批注文字"
                 enterkeyhint="done"
                 autocomplete="off"
+                @select="followCaret"
                 @keydown.enter="handleTextEnter"
               />
-              <div class="text-draft-actions" :class="{ above: textDraft.above }">
+              <div ref="draftActionsRef" class="text-draft-actions" :class="{ above: textLayout?.above }">
                 <button type="button" class="draft-button" title="取消（Esc）" aria-label="取消文字批注" @click="cancelText">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
                 </button>
@@ -192,11 +205,11 @@
         </div>
         <!-- Outside the canvas so a picture that fails to load can still be left for the next one. -->
         <div v-if="imageCount > 1" class="image-navigation" role="group" aria-label="切换图片" @pointerdown.stop @pointermove.stop @pointerup.stop>
-          <button class="navigation-button" :disabled="loading || saving" title="上一张（←）" aria-label="上一张" @click="navigateBy(-1)">
+          <button class="navigation-button" title="上一张（←）" aria-label="上一张" @click="navigateBy(-1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           </button>
           <span class="navigation-counter">第 {{ imageIndex + 1 }} / {{ imageCount }} 张</span>
-          <button class="navigation-button" :disabled="loading || saving" title="下一张（→）" aria-label="下一张" @click="navigateBy(1)">
+          <button class="navigation-button" title="下一张（→）" aria-label="下一张" @click="navigateBy(1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
         </div>
@@ -205,13 +218,23 @@
   </Teleport>
 </template>
 
+<script lang="ts">
+/** The pen a teacher picked stays theirs from one homework to the next, until the page is reloaded. */
+const lastStyle = { color: '#dc2626', width: 5 }
+</script>
+
 <script setup lang="ts">
 import HomeworkPageNotes from '@shared/components/data/HomeworkPageNotes.vue'
+import { useBackClose } from '@/composables/useBackClose'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import CloseButton from '@shared/components/common/CloseButton.vue'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRef, watch } from 'vue'
+import { useFrameTransform, wheelZoomFactor, type ViewTransform } from '@shared/composables/useFrameTransform'
 import {
   annotationFont,
+  annotationLineHeight,
+  annotationTextLines,
+  wrapAnnotationText,
   defaultAnnotationFontSize,
   drawAnnotationMark,
   newAnnotationId,
@@ -222,7 +245,8 @@ import {
 } from '@shared/utils/homeworkAnnotation'
 
 type Tool = 'select' | 'pen' | 'check' | 'text' | 'pan'
-interface TextDraft extends Point { id: string; value: string; above: boolean }
+/** `bottom` is the lowest point of the page, in its own height, where the field and its buttons stay visible. */
+interface TextDraft extends Point { id: string; value: string; bottom: number }
 type ResizeHandle = 'nw' | 'ne' | 'se' | 'sw'
 type MarkBounds = { x: number; y: number; w: number; h: number }
 interface SelectionTransform {
@@ -249,13 +273,17 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   navigate: [index: number]
+  /** Leaving without knowing that these marks are stored. */
+  abandon: [documentJson: string]
 }>()
 const conflict = ref(false)
 const confirmReload = ref(false)
 const saveError = ref('')
+/** Where the teacher was going when an unsaved page held them back; no page means closing. */
+const leaving = ref<{ page?: number } | null>(null)
 const overlayRef = ref<HTMLElement | null>(null)
 const styleRef = ref<HTMLElement | null>(null)
-const textInputRef = ref<HTMLInputElement | null>(null)
+const textInputRef = ref<HTMLTextAreaElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const shellRef = ref<HTMLElement | null>(null)
 const surfaceRef = ref<HTMLElement | null>(null)
@@ -265,8 +293,9 @@ const loading = ref(false)
 const loadError = ref(false)
 const saving = ref(false)
 const tool = ref<Tool>('pan')
-const color = ref('#dc2626')
-const lineWidth = ref(5)
+const color = ref(lastStyle.color)
+const lineWidth = ref(lastStyle.width)
+watch([color, lineWidth], ([color, width]) => Object.assign(lastStyle, { color, width }))
 const marks = ref<AnnotationMark[]>([])
 const selectedMarkId = ref<string | null>(null)
 const drawingMark = ref<AnnotationMark | null>(null)
@@ -276,6 +305,9 @@ const batchId = ref(newAnnotationId())
 const baseEditToken = ref<string | undefined>()
 const savedDocumentJson = ref('')
 const hasUnsavedChanges = ref(false)
+/** A save went without an answer: the server may hold either document until the next one is confirmed. */
+let unanswered = false
+useLeaveGuard(hasUnsavedChanges)
 // Live pan/zoom. Panning and pinching draw it onto the surface at most once per frame without
 // re-rendering the editor; `zoom` (control state) and the pan reset follow when the gesture ends.
 const zoom = ref(1)
@@ -296,6 +328,9 @@ const maxZoom = 5
 const zoomStep = .25
 const activePointers = new Map<number, Point>()
 const pinchStart = ref({ distance: 0, centerX: 0, centerY: 0, zoom: 1, translateX: 0, translateY: 0 })
+// A finger's tap marks the page only when it lifts, since a second finger may turn it into a pinch.
+let pendingTap: { pointerId: number; point: Point } | null = null
+const touchScreen = !!globalThis.matchMedia?.('(hover: none), (pointer: coarse)').matches
 // Shell centre measured when a pinch starts, so pinch moves never force a layout read.
 let shellCenter = { x: 0, y: 0 }
 const selectionTransform = ref<SelectionTransform | null>(null)
@@ -323,12 +358,14 @@ const colorOptions = [
 const styleOpen = ref(false)
 const isCustomColor = computed(() => !colorOptions.some(option => option.value === color.value))
 const colorName = computed(() => colorOptions.find(option => option.value === color.value)?.label ?? '自定义颜色')
+/** A share of the page, not of its size on this screen, so 粗细 5 is the same stroke on a phone and on a desktop. */
+const strokeWidth = () => lineWidth.value / (480 * Math.max(1, surfaceWidth.value / Math.max(1, surfaceHeight.value)))
 const styleDotSize = computed(() => 8 + Math.round((lineWidth.value - 2) * 10 / 14))
 const toolHint = computed(() => {
   if (!ready.value) return ''
-  if (tool.value === 'pan') return '拖动查看，双指或滚轮缩放'
-  if (tool.value === 'select') return selectedMarkId.value ? '拖动移动，拖角点缩放，Delete 删除' : '点击批注将其选中'
-  if (tool.value === 'pen') return '按住拖动书写'
+  if (tool.value === 'pan') return touchScreen ? '拖动查看，双指缩放' : '拖动查看，滚轮缩放'
+  if (tool.value === 'select') return selectedMarkId.value ? touchScreen ? '拖动移动，拖角缩放' : '拖动移动，拖角点缩放，Delete 删除' : '点击批注将其选中'
+  if (tool.value === 'pen') return touchScreen ? '按住书写，双指缩放' : '按住拖动书写'
   if (tool.value === 'check') return '在答案旁点一下打勾'
   return textDraft.value ? '输入后按回车或点 ✓ 添加' : '点击要写字的位置'
 })
@@ -340,36 +377,118 @@ const draftFontSize = computed(() => defaultAnnotationFontSize * surfaceWidth.va
 const textDraftStyle = computed(() => {
   const draft = textDraft.value
   if (!draft) return {}
+  // A phone zooms the page into a field under 16px, so the field keeps that size and is scaled to the mark's.
+  const size = touchScreen ? Math.max(16, draftFontSize.value) : draftFontSize.value
+  const scale = draftFontSize.value / size
   return {
-    left: `${draft.x * 100}%`,
-    top: `${draft.y * 100}%`,
-    maxWidth: `${(1 - draft.x) * 100}%`,
+    left: `${(textLayout.value?.x ?? draft.x) * 100}%`,
+    top: `${(textLayout.value?.y ?? draft.y) * 100}%`,
     color: color.value,
-    fontSize: `${draftFontSize.value}px`,
-    '--zoom': String(zoom.value),
+    fontSize: `${size}px`,
+    transform: scale === 1 ? undefined : `scale(${scale})`,
+    '--zoom': String(zoom.value * scale),
   }
 })
-// Width in em: CJK characters take a full em, Latin text roughly half.
-const textDraftWidth = computed(() => {
-  const value = textDraft.value?.value ?? ''
-  const width = [...value].reduce((sum, char) => sum + (/[⺀-￯]/.test(char) ? 1 : .6), 0)
-  return Math.max(5, width + 1)
+/** The margin a note keeps from the page's edges, as a share of the page's width. */
+const textInset = .02
+/** Width of a line in em, measured in the font the mark is drawn with. */
+const lineWidthEm = (line: string) => {
+  const size = 100
+  const ctx = canvasRef.value?.getContext('2d')
+  if (!ctx) return line.length
+  ctx.save()
+  ctx.font = annotationFont(size)
+  const width = ctx.measureText(line).width / size
+  ctx.restore()
+  return width
+}
+/**
+ * Where the note being typed will stand: from the point pressed while it fits, then further left, then
+ * on more lines and further up, so that no word runs off the page.
+ */
+const textLayout = computed(() => {
+  const draft = textDraft.value
+  if (!draft) return null
+  const em = defaultAnnotationFontSize
+  const longest = (1 - 2 * textInset) / em
+  const lines = wrapAnnotationText(draft.value.replace(/\s*\n\s*/g, ' '), line => lineWidthEm(line) <= longest)
+  const width = Math.max(0, ...lines.map(line => lineWidthEm(line.trimEnd())))
+  const height = Math.max(1, lines.length) * annotationLineHeight * em * surfaceWidth.value / surfaceHeight.value
+  const x = Math.max(Math.min(textInset, draft.x), Math.min(draft.x, 1 - textInset - width * em))
+  const y = Math.max(0, Math.min(draft.y, 1 - height))
+  const buttons = (touchScreen ? 50 : 42) / (surfaceHeight.value * zoom.value)
+  return { x, y, lines, width: Math.min(Math.max(5, width + 1), Math.max(5, (1 - x) / em - .2)), above: y + height + buttons > draft.bottom }
 })
+const draftActionsRef = ref<HTMLElement | null>(null)
+/** The part of the shell that neither the zoom controls nor the pager cover, in screen pixels. */
+const clearArea = () => {
+  const shell = shellRef.value!, rect = shell.getBoundingClientRect(), margin = 8
+  const controls = shell.querySelector<HTMLElement>('.viewport-controls')
+  const pager = props.imageCount > 1 ? parseFloat(getComputedStyle(shell).paddingBottom) || 0 : 0
+  const top = rect.top + (controls ? controls.offsetTop + controls.offsetHeight : 0) + margin
+  return { left: rect.left + margin, right: rect.left + shell.clientWidth - margin, top, bottom: Math.max(top + 60, rect.top + shell.clientHeight - Math.max(margin, pager)) }
+}
+/** How far a span has to move to lie within another; its start wins when it is longer. */
+const shiftInto = (start: number, end: number, from: number, to: number) => start < from ? from - start : end > to ? Math.max(from - start, to - end) : 0
+/**
+ * On an enlarged page a long note runs out of view. The page moves along with the caret, as a text field would scroll,
+ * and the two buttons stay in view wherever the note begins.
+ */
+const followCaret = () => {
+  const draft = textDraft.value, layout = textLayout.value, input = textInputRef.value, actions = draftActionsRef.value
+  if (!draft || !layout || !input || !actions || !shellRef.value?.clientWidth) return
+  const area = clearArea()
+  // Where the page is heading: measured on screen it may still be on its way there.
+  const pageBox = () => {
+    const center = pictureCenter(shellRef.value!), width = surfaceWidth.value * view.scale, height = surfaceHeight.value * view.scale
+    return { left: center.x + view.x - width / 2, top: center.y + view.y - height / 2, width, height }
+  }
+  const page = pageBox()
+  let before = input.selectionEnd ?? draft.value.length, row = 0
+  while (row < layout.lines.length - 1 && before > layout.lines[row].length) before -= layout.lines[row++].length
+  const caret = page.left + (layout.x + lineWidthEm((layout.lines[row] ?? '').slice(0, before)) * defaultAnnotationFontSize) * page.width
+  const lineHeight = annotationLineHeight * defaultAnnotationFontSize * page.width
+  const line = page.top + layout.y * page.height + row * lineHeight
+  // The last few words stay readable in front of the caret.
+  const lead = Math.min((area.right - area.left) / 2, Math.min(4, lineWidthEm((layout.lines[row] ?? '').slice(0, before)) + .3) * defaultAnnotationFontSize * page.width)
+  const dx = shiftInto(caret - lead, caret + 12, area.left, area.right), dy = shiftInto(line, line + lineHeight, area.top, area.bottom)
+  if (view.scale > 1 && (dx || dy)) {
+    view.x += dx
+    view.y += dy
+    draft.bottom -= dy / page.height
+    commitView()
+  }
+  void nextTick(() => {
+    const at = textLayout.value, box = pageBox(), unit = Number(textDraftStyle.value['--zoom'])
+    if (!draftActionsRef.value || !at) return
+    const left = box.left + at.x * box.width - 5 * unit, top = box.top + at.y * box.height
+    const start = at.above ? top - 6 * unit - actions.offsetHeight : top + (input.offsetHeight + 3) * unit
+    let dx = shiftInto(left, left + actions.offsetWidth, area.left, area.right)
+    const dy = shiftInto(start, start + actions.offsetHeight, area.top, area.bottom)
+    // On a low screen the pager sits in the corner, beside the page rather than below it.
+    const pager = overlayRef.value?.querySelector('.image-navigation')?.getBoundingClientRect()
+    if (pager && start + dy + actions.offsetHeight > pager.top && left + dx + actions.offsetWidth > pager.left && left + dx < pager.right) dx = pager.left - 8 - actions.offsetWidth - left
+    actions.style.setProperty('--shift-x', String(dx))
+    actions.style.setProperty('--shift-y', String(dy))
+  })
+}
+watch(() => [textDraft.value?.id, textDraft.value?.value, zoom.value], () => { if (textDraft.value) followCaret() }, { flush: 'post' })
+/** The browser scrolls clipped content to a caret it cannot see, and the controls would go with it. */
+const resetScroll = () => { const shell = shellRef.value; if (shell) shell.scrollLeft = shell.scrollTop = 0 }
 const beginText = (point: Point) => {
   commitText()
   // Keep the input and both actions in the visible part of the page, even when zoomed.
   const rect = canvasRef.value!.getBoundingClientRect()
   const shell = shellRef.value?.getBoundingClientRect()
   const right = Math.min(rect.width, shell ? shell.left + shell.width - rect.left : rect.width)
-  const pagerHeight = props.imageCount > 1 ? 70 : 0
+  const pagerHeight = props.imageCount > 1 ? parseFloat(globalThis.getComputedStyle?.(shellRef.value!).paddingBottom) || 0 : 0
   const bottom = Math.min(rect.height, shell ? shell.top + shell.height - rect.top - pagerHeight : rect.height)
   const font = draftFontSize.value * zoom.value
   const fieldWidth = Math.max(76, 5 * font + 8)
   const fieldHeight = 1.2 * font + 6
   const x = Math.max(0, Math.min(point.x, (right - fieldWidth) / rect.width))
   const y = Math.max(0, Math.min(point.y, (bottom - fieldHeight) / rect.height))
-  const above = y * rect.height + fieldHeight + 42 > bottom
-  textDraft.value = { id: newAnnotationId(), x, y, value: '', above }
+  textDraft.value = { id: newAnnotationId(), x, y, value: '', bottom: bottom / rect.height }
   // Focus as soon as the field renders, and once more after the pointer sequence in case the
   // press itself moved focus. Not tied to animation frames, which stop in background tabs.
   const focusDraft = () => { if (textInputRef.value && document.activeElement !== textInputRef.value) textInputRef.value.focus() }
@@ -379,10 +498,12 @@ const beginText = (point: Point) => {
 const commitText = () => {
   const draft = textDraft.value
   if (!draft) return
+  draft.value = draft.value.trim().slice(0, 200)
+  const { x, y, lines } = textLayout.value!
   textDraft.value = null
-  const value = draft.value.trim().slice(0, 200)
+  const value = lines.join('\n')
   if (!value) return
-  marks.value.push({ id: draft.id, batchId: batchId.value, type: 'text', color: color.value, width: 0, x: draft.x, y: draft.y, text: value, fontSize: defaultAnnotationFontSize, createdAt: new Date().toISOString() })
+  marks.value.push({ id: draft.id, batchId: batchId.value, type: 'text', color: color.value, width: 0, x, y, text: value, fontSize: defaultAnnotationFontSize, createdAt: new Date().toISOString() })
   const saved = commit()
   redraw()
   return saved
@@ -400,6 +521,7 @@ const activateTool = (value: Tool) => {
   styleOpen.value = false
   tool.value = value
   activePointers.clear()
+  pendingTap = null
   const wasGesturing = panning.value || pinching.value
   panning.value = false
   pinching.value = false
@@ -414,22 +536,25 @@ const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value
   points: mark.points?.map(point => ({ ...point })),
 }))
 let generation = 0
-const load = async () => {
+const load = async (paging = false) => {
   const ticket = ++generation
   if (!props.visible || !props.pageKey) return
   conflict.value = false
   confirmReload.value = false
+  leaving.value = null
   saveError.value = ''
   saving.value = false
   pendingSave = false
   hasUnsavedChanges.value = false
+  unanswered = false
   historyIndex.value = 0
   hasSavedOnce.value = false
   drawingMark.value = null
   loading.value = true
   loadError.value = false
   try {
-    tool.value = 'pan'
+    // A page opens for looking; paging on keeps the tool in hand.
+    if (!paging) tool.value = 'pan'
     textDraft.value = null
     styleOpen.value = false
     image.value = null
@@ -474,7 +599,8 @@ const resizeCanvas = () => {
   // enough to reach under the zoom controls is also fitted below them.
   const style = getComputedStyle(shell)
   const maxWidth = Math.max(1, shell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
-  const heightBelow = (top: number) => Math.max(1, shell.clientHeight - top - parseFloat(style.paddingBottom))
+  // With hardly any room left (the page enlarged to 400%) the picture runs under the pager and is moved by hand, not shrunk to a dot.
+  const heightBelow = (top: number) => Math.max(240, shell.clientHeight - top - parseFloat(style.paddingBottom))
   let fitScale = Math.min(maxWidth / source.naturalWidth, heightBelow(shellInset) / source.naturalHeight, 1)
   let top = shellInset
   const controls = shell.querySelector<HTMLElement>('.viewport-controls')
@@ -502,8 +628,8 @@ const render = (canvas: HTMLCanvasElement, source?: HTMLImageElement) => {
   if (drawingMark.value) drawMark(ctx, drawingMark.value, canvas.width, canvas.height, false)
 }
 
-// Selection chrome is drawn on the canvas, so it takes the Teacher brand and paper values directly.
-const selectionColor = '#3f5b79'
+// Selection chrome is drawn on the canvas, which cannot read the skin's brand colour by itself.
+const brandColor = () => (overlayRef.value && globalThis.getComputedStyle?.(overlayRef.value).getPropertyValue('--color-brand').trim()) || '#3f5b79'
 const selectionHandleFill = '#fbf8f0'
 const drawMark = (ctx: CanvasRenderingContext2D, mark: AnnotationMark, width: number, height: number, selected: boolean) => {
   const pixelRatio = width / Math.max(1, surfaceWidth.value)
@@ -514,6 +640,7 @@ const drawMark = (ctx: CanvasRenderingContext2D, mark: AnnotationMark, width: nu
 
   ctx.save()
   const box = selectionBounds(mark)
+  const selectionColor = brandColor()
   ctx.strokeStyle = selectionColor; ctx.lineWidth = 2 * pixelRatio; ctx.setLineDash([6 * pixelRatio, 4 * pixelRatio])
   ctx.strokeRect(box.x * width, box.y * height, box.w * width, box.h * height)
   ctx.setLineDash([])
@@ -560,13 +687,35 @@ const beginPinch = () => {
   panning.value = false
   pinching.value = true
 }
+/** The pointer that is at work: a hand resting on the glass must not join in while a pen or another finger draws. */
+let strokePointer: number | null = null
+let penPointer: number | null = null
 const pointerDown = (event: PointerEvent) => {
+  if (penPointer !== null && event.pointerType !== 'pen') return
   // A tap outside the open style panel only closes it.
   if (styleOpen.value || dismissedBy === event) { styleOpen.value = false; dismissedBy = undefined; return }
   if (!ready.value) return
   if (event.pointerType === 'mouse' && event.button !== 0) return
+  // The pen takes over from a hand that was already resting on the glass, whatever that hand had begun.
+  if (event.pointerType === 'pen') {
+    activePointers.clear()
+    cancelStroke()
+    if (pinching.value || panning.value) { pinching.value = panning.value = false; commitView() }
+  }
+  const touch = event.pointerType === 'touch'
+  if (touch && tool.value !== 'pan') {
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    // Two fingers zoom whatever the tool is, and what the first one began is taken back.
+    if (activePointers.size >= 2) {
+      shellRef.value?.setPointerCapture(event.pointerId)
+      cancelStroke()
+      beginPinch()
+      return
+    }
+  }
   if (tool.value !== 'pan' && event.target !== canvasRef.value) return
   shellRef.value?.setPointerCapture(event.pointerId)
+  if (event.pointerType === 'pen') penPointer = event.pointerId
   if (tool.value === 'pan') {
     activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (activePointers.size >= 2) beginPinch()
@@ -596,25 +745,42 @@ const pointerDown = (event: PointerEvent) => {
     return
   }
   if (tool.value === 'pen') {
+    strokePointer = event.pointerId
     drawingMark.value = {
       id: newAnnotationId(),
       batchId: batchId.value,
       createdAt: new Date().toISOString(),
       type: 'pen',
       color: color.value,
-      width: lineWidth.value / Math.max(1, surfaceWidth.value),
+      width: strokeWidth(),
       points: [point],
     }
-  } else if (tool.value === 'check') {
-    marks.value.push({ id: newAnnotationId(), batchId: batchId.value, type: 'check', color: color.value, width: lineWidth.value / Math.max(1, surfaceWidth.value), x: point.x, y: point.y, size: .07, createdAt: new Date().toISOString() }); commit()
+  } else if (touch) {
+    pendingTap = { pointerId: event.pointerId, point }
   } else {
     event.preventDefault?.()
-    beginText(point)
+    placeMark(point)
   }
   redraw()
 }
+const placeMark = (point: Point) => {
+  if (tool.value === 'text') { beginText(point); return }
+  if (tool.value !== 'check') return
+  // Near an edge the whole check stays on the page.
+  marks.value.push(moveMark({ id: newAnnotationId(), batchId: batchId.value, type: 'check', color: color.value, width: strokeWidth(), x: point.x, y: point.y, size: .07, createdAt: new Date().toISOString() }, 0, 0))
+  commit()
+}
+const cancelStroke = () => {
+  pendingTap = null
+  drawingMark.value = null
+  const transform = selectionTransform.value
+  selectionTransform.value = null
+  if (transform) marks.value = marks.value.map(mark => mark.id === transform.markId ? transform.original : mark)
+  redraw()
+}
 const pointerMove = (event: PointerEvent) => {
-  if (tool.value === 'pan' && activePointers.has(event.pointerId)) {
+  if (penPointer !== null && event.pointerId !== penPointer) return
+  if (activePointers.has(event.pointerId)) {
     activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
   if (pinching.value && activePointers.size >= 2) {
@@ -650,13 +816,15 @@ const pointerMove = (event: PointerEvent) => {
     redraw()
     return
   }
-  if (!drawingMark.value?.points) return
+  if (!drawingMark.value?.points || event.pointerId !== strokePointer) return
   // Pointer capture keeps reporting moves beyond the paper. Persist only page coordinates.
   const { x, y } = normalizedPoint(event)
   drawingMark.value.points.push({ x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) })
   redraw()
 }
 const pointerUp = (event: PointerEvent) => {
+  if (penPointer !== null && event.pointerId !== penPointer) { activePointers.delete(event.pointerId); return }
+  penPointer = null
   if (tool.value === 'pan') {
     activePointers.delete(event.pointerId)
     if (activePointers.size >= 2) beginPinch()
@@ -674,6 +842,18 @@ const pointerUp = (event: PointerEvent) => {
     if (shell?.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId)
     return
   }
+  activePointers.delete(event.pointerId)
+  if (pinching.value) {
+    // The finger left behind neither draws nor pans.
+    if (activePointers.size < 2) { pinching.value = false; commitView() }
+    return
+  }
+  if (pendingTap?.pointerId === event.pointerId) {
+    const { point } = pendingTap
+    pendingTap = null
+    if (event.type !== 'pointercancel') { placeMark(point); redraw() }
+    return
+  }
   if (tool.value === 'select' && selectionTransform.value?.pointerId === event.pointerId) {
     const transform = selectionTransform.value
     selectionTransform.value = null
@@ -686,9 +866,13 @@ const pointerUp = (event: PointerEvent) => {
     if (shell?.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId)
     return
   }
-  if (drawingMark.value) {
-    if ((drawingMark.value.points?.length ?? 0) > 1) marks.value.push(drawingMark.value)
-    drawingMark.value = null; commit(); redraw()
+  if (drawingMark.value && event.pointerId === strokePointer) {
+    // A tap without a stroke draws nothing, so there is nothing to save or undo either.
+    const drawn = (drawingMark.value.points?.length ?? 0) > 1
+    if (drawn) marks.value.push(drawingMark.value)
+    drawingMark.value = null
+    if (drawn) void commit()
+    redraw()
   }
   const shell = shellRef.value
   if (shell?.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId)
@@ -707,8 +891,8 @@ const undo = () => {
   if (!ready.value || historyIndex.value <= 0) return
   historyIndex.value--
   marks.value = cloneMarks(history.value[historyIndex.value])
-  // An in-flight save can still overwrite the state we just restored.
-  hasUnsavedChanges.value = saving.value || serializeDocument() !== savedDocumentJson.value
+  // A save in flight, or one that was never answered, may have replaced the state we just restored.
+  hasUnsavedChanges.value = saving.value || unanswered || serializeDocument() !== savedDocumentJson.value
   selectedMarkId.value = null
   redraw()
   if (hasUnsavedChanges.value) void save()
@@ -746,7 +930,7 @@ const handleWheel = (event: WheelEvent) => {
   const center = pictureCenter(shell)
   const anchorX = event.clientX - center.x
   const anchorY = event.clientY - center.y
-  setZoom(view.scale + (event.deltaY > 0 ? -zoomStep : zoomStep), anchorX, anchorY)
+  setZoom(view.scale * wheelZoomFactor(event), anchorX, anchorY)
 }
 
 const bounds = (mark: AnnotationMark): MarkBounds => {
@@ -764,14 +948,15 @@ const bounds = (mark: AnnotationMark): MarkBounds => {
   }
   const size = (mark.fontSize ?? defaultAnnotationFontSize) * width
   const ctx = canvasRef.value?.getContext('2d')
-  let textWidth = (mark.text?.length ?? 1) * size
+  const lines = annotationTextLines(mark.text)
+  let textWidth = Math.max(1, ...lines.map(line => line.length)) * size
   if (ctx) {
     ctx.save()
     ctx.font = annotationFont(size)
-    textWidth = ctx.measureText(mark.text ?? '').width
+    textWidth = Math.max(...lines.map(line => ctx.measureText(line).width))
     ctx.restore()
   }
-  return { x: mark.x ?? 0, y: mark.y ?? 0, w: textWidth / width, h: size / height }
+  return { x: mark.x ?? 0, y: mark.y ?? 0, w: textWidth / width, h: (1 + (lines.length - 1) * annotationLineHeight) * size / height }
 }
 const hitTest = (point: Point) => [...marks.value].reverse().find(mark => { const b = bounds(mark), pad = .025; return point.x >= b.x-pad && point.x <= b.x+b.w+pad && point.y >= b.y-pad && point.y <= b.y+b.h+pad })
 
@@ -779,7 +964,9 @@ const selectionBounds = (mark: AnnotationMark): MarkBounds => {
   const box = bounds(mark)
   const padX = 6 / Math.max(1, surfaceWidth.value)
   const padY = 6 / Math.max(1, surfaceHeight.value)
-  return { x: box.x - padX, y: box.y - padY, w: box.w + padX * 2, h: box.h + padY * 2 }
+  // The canvas ends at the page, so the frame stops where its corner handles still show whole.
+  const x = Math.max(padX, box.x - padX), y = Math.max(padY, box.y - padY)
+  return { x, y, w: Math.max(0, Math.min(1 - padX, box.x + box.w + padX) - x), h: Math.max(0, Math.min(1 - padY, box.y + box.h + padY) - y) }
 }
 const handlePoints = (box: MarkBounds): Record<ResizeHandle, Point> => ({
   nw: { x: box.x, y: box.y },
@@ -856,10 +1043,12 @@ const save = async () => {
     if (ticket !== generation) return
     baseEditToken.value = token
     savedDocumentJson.value = documentJson
+    unanswered = false
     // A mark may have been added while the request was in flight; only report a
     // clean state when the canvas still matches the acknowledged document.
     hasUnsavedChanges.value = serializeDocument() !== documentJson
     saveError.value = ''
+    leaving.value = null
     hasSavedOnce.value = true
   } catch (error) {
     if (ticket !== generation) return
@@ -867,7 +1056,12 @@ const save = async () => {
       styleOpen.value = false
       conflict.value = true
     }
-    else saveError.value = (error instanceof Error && error.message) || '保存批注失败'
+    else {
+      const refused = error instanceof Error && error.name === 'Error'
+      unanswered ||= !refused
+      // The browser's own words for a dropped or timed-out request are not for teachers.
+      saveError.value = (error instanceof Error && (refused || error.name === 'AnnotationUnanswered') && error.message) || '没连上服务器，批注没保存'
+    }
   } finally {
     if (ticket === generation) {
       saving.value = false
@@ -877,21 +1071,56 @@ const save = async () => {
     }
   }
 }
-// Commit an open draft or retry a previously failed write once. New edits while waiting
-// must not be discarded by the original navigation request.
-const leaveAfterDraft = async () => {
-  if (saving.value || conflict.value || drawingMark.value || selectionTransform.value?.changed) return false
+const saveSettled = () => new Promise<void>(resolve => {
+  const stop = watch(saving, busy => { if (!busy) { stop(); resolve() } }, { flush: 'sync' })
+})
+// Commit an open draft, wait for a write on its way or retry a previously failed one once. New edits
+// while waiting must not be discarded by the original navigation request.
+const waitingFor = shallowRef<{ page?: number } | null>(null)
+/** The save has taken long enough to offer leaving without its answer. */
+const slowSave = ref(false)
+const leaveAfterDraft = async (target: { page?: number }) => {
+  if (waitingFor.value || drawingMark.value || selectionTransform.value?.changed) return false
+  // The notice above the page is the way out of a conflict.
+  if (conflict.value) { confirmReload.value ||= target.page === undefined; return false }
   const ticket = generation
-  await (commitText() ?? save())
-  return ticket === generation && !hasUnsavedChanges.value && !saving.value && !textDraft.value
+  waitingFor.value = target
+  slowSave.value = false
+  const timer = setTimeout(() => { slowSave.value = true }, 4000)
+  try {
+    const drafted = commitText()
+    if (!saving.value) await (drafted ?? save())
+    while (saving.value && ticket === generation) await saveSettled()
+  } finally { clearTimeout(timer); if (waitingFor.value === target) waitingFor.value = null }
+  if (ticket !== generation || textDraft.value || conflict.value) return false
+  if (hasUnsavedChanges.value) { if (saveError.value) leaving.value = target; return false }
+  return true
 }
+const pageAt = (offset: number) => (props.imageIndex + offset + props.imageCount) % props.imageCount
 const navigateBy = async (offset: number) => {
-  if (loading.value || props.imageCount <= 1 || !(await leaveAfterDraft())) return
-  emit('navigate', (props.imageIndex + offset + props.imageCount) % props.imageCount)
+  if (props.imageCount <= 1) return
+  const page = pageAt(offset)
+  if (await leaveAfterDraft({ page })) emit('navigate', page)
 }
 const requestClose = async () => {
-  if (!(await leaveAfterDraft())) return
-  emit('close')
+  if (await leaveAfterDraft({})) emit('close')
+}
+useBackClose(toRef(props, 'visible'), () => {
+  const notes = overlayRef.value?.querySelector<HTMLDialogElement>('dialog[open]')
+  if (notes) notes.close()
+  else void requestClose()
+})
+const discardAndLeave = () => {
+  const target = leaving.value ?? waitingFor.value
+  if (!target || (saving.value && !slowSave.value)) return
+  // An answer still on its way belongs to a page that was left.
+  generation++
+  saving.value = pendingSave = false
+  leaving.value = waitingFor.value = null
+  hasUnsavedChanges.value = false
+  emit('abandon', serializeDocument())
+  if (target.page === undefined) emit('close')
+  else emit('navigate', target.page)
 }
 
 // Runs in the capture phase, so presses on controls that stop propagation still close the panel.
@@ -913,7 +1142,7 @@ const isTypingTarget = (target: EventTarget | null) => {
 const trapFocus = (event: KeyboardEvent) => {
   const root = overlayRef.value
   if (!root) return
-  const controls = Array.from(root.querySelectorAll<HTMLElement>('button:enabled, input:enabled'))
+  const controls = Array.from(root.querySelectorAll<HTMLElement>('button:enabled, input:enabled, textarea:enabled'))
     .filter(element => element.getClientRects().length)
   if (!controls.length) return
   const index = controls.indexOf(document.activeElement as HTMLElement)
@@ -921,6 +1150,16 @@ const trapFocus = (event: KeyboardEvent) => {
     event.preventDefault()
     controls[event.shiftKey ? controls.length - 1 : 0].focus()
   }
+}
+/** The arrows move the choice, as in any radio group; Tab goes on to the custom colour. */
+const handleSwatchKey = (event: KeyboardEvent) => {
+  const swatches = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]')), at = swatches.indexOf(event.target as HTMLElement)
+  const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
+  if (at < 0 || !step) return
+  event.preventDefault()
+  const next = (at + step + swatches.length) % swatches.length
+  color.value = colorOptions[next].value
+  swatches[next].focus()
 }
 // Listens in the capture phase: the review drawer underneath closes on Escape and traps Tab
 // from `document`, so the editor handles those keys first and keeps them from the drawer.
@@ -934,7 +1173,7 @@ const handleKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape') {
     event.preventDefault()
     if (confirmReload.value) confirmReload.value = false
-    else if (styleOpen.value) styleOpen.value = false
+    else if (styleOpen.value) { styleOpen.value = false; styleRef.value?.querySelector<HTMLElement>('.style-button')?.focus() }
     else if (textDraft.value) cancelText()
     else if (selectedMarkId.value) { selectedMarkId.value = null; redraw() }
     else void requestClose()
@@ -950,7 +1189,7 @@ const handleKeydown = (event: KeyboardEvent) => {
   }
   if (event.metaKey || event.ctrlKey || event.altKey) return
   // Arrows also leave a picture that failed to load; the other keys need a loaded picture.
-  if ((key === 'arrowleft' || key === 'arrowright') && props.imageCount > 1 && !loading.value) void navigateBy(key === 'arrowleft' ? -1 : 1)
+  if ((key === 'arrowleft' || key === 'arrowright') && props.imageCount > 1) void navigateBy(key === 'arrowleft' ? -1 : 1)
   else if (!ready.value) return
   else if (shortcutTools[key]) activateTool(shortcutTools[key])
   else if ((key === 'delete' || key === 'backspace') && selectedMarkId.value) removeSelected()
@@ -981,7 +1220,7 @@ watch(() => props.visible, async visible => {
   }
 }, { immediate: true })
 
-watch(() => [props.visible, props.pageKey], load, { immediate: true })
+watch(() => [props.visible, props.pageKey], (_, previous) => load(!!previous?.[0]), { immediate: true })
 window.addEventListener('resize', resizeCanvas)
 window.addEventListener('keydown', handleKeydown, true)
 onBeforeUnmount(() => {
@@ -994,8 +1233,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.save-error, .conflict { padding: 8px 12px; color: #fef3c7; background: #78350f; font-size: 14px; }
-.conflict button { color: inherit; text-decoration: underline; border: none; background: transparent; cursor: pointer; }
 /* A dark lightbox shared in tone with ImagePreview, so a picture looks the same whether it is
    viewed or graded. Active tools take the Teacher brand. */
 .editor-overlay {
@@ -1123,6 +1360,14 @@ onBeforeUnmount(() => {
 .tool-hint { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--text-muted); font-size: 12.5px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 
 .editor-main { position: relative; flex: 1; min-height: 0; display: flex; }
+/* Clears the zoom controls at the top right. */
+.editor-notice { position: absolute; top: 10px; left: 50%; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: max-content; max-width: min(620px, calc(100% - 320px)); box-sizing: border-box; min-height: 42px; padding: 5px 6px 5px 14px; border-radius: 12px; color: #fef3c7; background: #78350f; box-shadow: inset 0 0 0 1px rgb(254 243 199 / 22%), 0 12px 32px -12px rgb(0 0 0 / 70%); font-size: 13.5px; line-height: 1.5; transform: translateX(-50%); }
+/* A save normally lands before this shows. */
+.editor-notice.waiting { color: var(--text); background: var(--control-hover); animation: noticeIn .2s .6s both; }
+@keyframes noticeIn { from { opacity: 0; } }
+.editor-notice span { margin-right: 6px; padding-block: 4px; }
+.editor-notice button { min-height: 32px; padding: 0 14px; border: 1px solid rgb(254 243 199 / 50%); border-radius: var(--radius-full); color: inherit; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+.editor-notice button.is-main { border-color: transparent; color: #78350f; background: #fef3c7; font-weight: 600; }
 .editor-load-error { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 24px 70px; text-align: center; }
 .editor-load-error-mark { width: 52px; height: 52px; display: grid; place-items: center; margin-bottom: 6px; border-radius: 50%; color: #f0b3a3; background: rgb(224 122 98 / 12%); box-shadow: inset 0 0 0 1px rgb(224 122 98 / 35%); }
 .editor-load-error-mark svg { width: 24px; height: 24px; }
@@ -1134,7 +1379,7 @@ onBeforeUnmount(() => {
 .editor-load-error-actions button:hover { filter: brightness(1.12); }
 
 /* Top padding clears the zoom controls, bottom padding the picture pager. */
-.canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px 12px 16px; touch-action: none; }
+.canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; overflow: clip; padding: 12px 12px 16px; touch-action: none; }
 .canvas-shell.has-pager { padding-bottom: 70px; }
 .viewport-controls { position: absolute; top: 10px; right: calc(var(--editor-inline-padding) - var(--viewport-controls-padding)); z-index: 3; display: flex; gap: 2px; padding: var(--viewport-controls-padding); border-radius: 12px; background: var(--control); box-shadow: var(--rim); }
 .canvas-hint { position: absolute; top: 10px; left: var(--editor-inline-padding); z-index: 3; display: none; max-width: calc(100% - 2 * var(--editor-inline-padding) - 3 * var(--tool-size) - 20px); margin: 0; padding: 0 12px; border-radius: var(--radius-full); color: var(--text); background: var(--control); box-shadow: var(--rim); font-size: 12px; line-height: calc(var(--tool-size) + 6px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
@@ -1152,10 +1397,12 @@ onBeforeUnmount(() => {
 .image-surface.transforming canvas { cursor: move; }
 
 /* In-place text entry: typed at the size and colour the saved mark will have. */
-.text-draft { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; }
+.text-draft { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; transform-origin: left top; }
 .text-draft-input {
-  min-width: 0;
-  max-width: 100%;
+  box-sizing: content-box;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
   margin: -3px 0 0 -5px;
   padding: 2px 4px;
   border: 0;
@@ -1164,10 +1411,11 @@ onBeforeUnmount(() => {
   outline-offset: 0;
   color: inherit;
   background: rgb(255 255 255 / 82%);
-  font: 600 1em/1.15 sans-serif;
+  font: 600 1em/1.25 sans-serif;
+  font-size: 1em !important;
 }
 .text-draft-input::placeholder { color: inherit; opacity: .45; }
-.text-draft-actions { display: flex; gap: 4px; margin: 6px 0 0 -5px; transform: scale(calc(1 / var(--zoom))); transform-origin: left top; }
+.text-draft-actions { display: flex; gap: 4px; margin: 6px 0 0 -5px; transform: translate(calc(var(--shift-x, 0) * 1px / var(--zoom)), calc(var(--shift-y, 0) * 1px / var(--zoom))) scale(calc(1 / var(--zoom))); transform-origin: left top; }
 .text-draft-actions.above { position: absolute; bottom: calc(100% + 6px); transform-origin: left bottom; }
 .draft-button { width: 32px; height: 32px; border-radius: 50%; color: var(--text); background: var(--control); box-shadow: var(--rim), 0 6px 16px -6px rgb(0 0 0 / 50%); }
 .draft-button svg { width: 16px; height: 16px; stroke-width: 2.2; }
@@ -1195,9 +1443,47 @@ onBeforeUnmount(() => {
   .editor-header, .toolbar { gap: 6px; }
   .header-actions { gap: 8px; }
   .save-status { font-size: 12px; }
+  /* 重试 and the notice already say it; the words would push 关闭 to a second line. */
+  .save-status.failed:has(+ .save-retry) { gap: 0; font-size: 0; }
   .style-panel { width: 214px; padding: 12px; }
   .swatches { gap: 6px; }
   .swatch { width: 31px; height: 31px; }
+}
+/* Beside a narrow picture the message takes a line of its own, so its buttons stay together. */
+@media (max-width: 1000px) { .editor-notice:has(button) span { flex: 1 0 100%; margin: 0; padding-bottom: 0; } .editor-notice:has(button) { padding: 6px 10px 10px 14px; } }
+/* The zoom controls and the tool's hint share the top line on a phone; a notice goes under them. */
+@media (max-width: 760px) {
+  .editor-notice { top: calc(var(--tool-size) + 24px); max-width: calc(100% - 20px); }
+}
+/* Fingers: 40px tools with room between them. */
+@media (pointer: coarse) {
+  .editor-overlay { --tool-size: 40px; }
+  .history-tools { --tool-size: 36px; }
+  .history-tools .icon-button,
+  .save-retry,
+  .swatch { position: relative; }
+  .history-tools .icon-button::after,
+  .save-retry::after,
+  .swatch::after { content: ''; position: absolute; inset: -5px 0; }
+  .swatch::after { inset: -5px -4px; }
+  .swatch.custom { overflow: visible; }
+  .swatch.custom input { inset: -5px -4px; width: auto; height: auto; }
+  .draft-button { width: 40px; height: 40px; }
+  .width-range { height: 40px; margin-block: -8px; }
+  .editor-notice button { min-height: 40px; }
+}
+/* A phone on its side has width to spare and no height: one bar, and the pager beside the picture. */
+@media (max-height: 480px) and (min-width: 700px) {
+  .editor-overlay { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); }
+  .editor-header { grid-area: 1 / 2; flex-wrap: nowrap; }
+  .toolbar { grid-area: 1 / 1; padding-right: 0; }
+  .toolbar .tool-hint { display: none; }
+  .editor-main { grid-area: 2 / 1 / auto / span 2; }
+  .canvas-shell.has-pager { padding-bottom: 12px; }
+  .image-navigation { left: auto; right: var(--editor-inline-padding); transform: none; }
+  .canvas-hint { display: block; }
+  .editor-notice.editor-notice:has(button) { padding: 5px 6px 5px 14px; }
+  .editor-notice.editor-notice:has(button) span { flex: 0 1 auto; margin-right: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .style-panel { animation: none; }

@@ -97,6 +97,15 @@ test('homework markup keeps keyboard focus, retries failed saves and handles nar
       assert(box.width >= 32 && box.x >= 0 && box.x + box.width <= width)
       assert(box.y >= picture.y && box.y + box.height <= pager.y)
     }
+    // A longer note moves left, then takes more lines, and never leaves the picture.
+    await input.fill('这里要用一般过去时，注意时间状语')
+    // The field's frame stands 3px around the words.
+    const inside = box => box.x >= picture.x - 3 && box.x + box.width <= picture.x + picture.width + 3 && box.y >= picture.y - 3 && box.y + box.height <= picture.y + picture.height + 3
+    assert(inside(await input.boundingBox()), 'a note near the edge stays on the picture')
+    const oneLine = (await input.boundingBox()).height
+    await input.fill('作文写得很生动，尤其是海边那一段；下次注意每段开头空两格，时态也要前后一致，写完自己再读一遍。')
+    const wrapped = await input.boundingBox()
+    assert(wrapped.height > oneLine * 1.4 && inside(wrapped), 'a note wider than the picture takes more lines')
     await button('取消文字批注').click()
   }
   await canvas.click()

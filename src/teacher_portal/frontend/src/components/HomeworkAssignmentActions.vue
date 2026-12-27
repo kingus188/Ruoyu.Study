@@ -18,10 +18,10 @@
       <p v-if="!homework.canDelete" class="assignment-menu-hint">已有提交或打卡记录，不可删除</p>
     </div>
   </div>
-  <BaseDrawer :visible="editing" max-width="620px" drawer-class="teacher-task-drawer homework-form-drawer edit-homework-drawer" :dismissal-locked="saving || attachments.busy || confirmReset" @close="closeEdit">
+  <BaseDrawer :visible="editing" max-width="620px" drawer-class="teacher-task-drawer homework-form-drawer edit-homework-drawer" :dialog-label="`编辑${homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业'}`" :dismissal-locked="saving || attachments.busy || confirmReset || confirmDiscard" @close="closeEdit">
     <template #header>
       <div class="hw-form-header">
-        <h2 class="dialog-title" ref="editTitleRef" tabindex="-1">编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
+        <h2 class="dialog-title" data-initial-focus tabindex="-1">编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
         <HomeworkContextTags :homework="editContext" :student-name="studentName" :subject-name="subjectName" class="edit-context" />
       </div>
       <CloseButton variant="quiet" aria-label="关闭编辑作业" :disabled="saving || attachments.busy" @click="closeEdit" />
@@ -60,8 +60,11 @@
     </div>
     <AssignmentAttachmentEditor v-if="editing" v-model="attachments" :disabled="saving" />
     <HomeworkGradingFields v-if="canEditGrading" v-model:grading-type="gradingType" v-model:max-score="maxScore" :disabled="saving" />
-    <p v-if="error" role="alert" class="hw-alert">{{ error }}</p>
     <template #footer>
+      <!-- In view beside the button that led to it, wherever the form is scrolled. -->
+      <p v-if="error" role="alert" class="hw-alert hw-edit-result"><span>{{ error }}</span><button v-if="outdated" type="button" class="hw-alert-action" :aria-disabled="reading" @click="readLatest">{{ reading ? '读取中…' : '读取最新内容' }}</button></p>
+      <p v-else-if="latestNote" role="status" class="hw-form-note hw-edit-result">{{ latestNote }}</p>
+      <p v-if="blocker" role="status" class="hw-edit-blocker">{{ blocker }}</p>
       <button type="button" class="task-button task-button--secondary" :disabled="saving || attachments.busy" @click="closeEdit">取消</button>
       <button type="button" class="task-button task-button--primary" :disabled="!canSave" :aria-busy="saving" @click="save">
         <span v-if="saving" class="task-button-spinner" aria-hidden="true"></span>
@@ -77,30 +80,39 @@
     managed-focus dialog-class="teacher-action-confirm" icon="warning"
     @cancel="confirmReset = false" @confirm="saveConfirmed"
   />
+  <ConfirmDialog
+    :visible="confirmDiscard" title="不保存就关闭？" description="这次的修改还没保存，关闭后不会保留。"
+    confirm-text="放弃修改" cancel-text="继续编辑" managed-focus dialog-class="teacher-action-confirm"
+    @cancel="confirmDiscard = false" @confirm="discardEdit"
+  />
   <ConfirmDialog :visible="confirmDelete" title="删除这份作业？" :description="`“${homework.title || '未命名作业'}”及附带图片将被删除，此操作无法撤销。`" confirm-text="删除作业" confirm-loading-text="删除中…" :confirm-disabled="deleting" :cancel-disabled="deleting" managed-focus dialog-class="teacher-action-confirm" icon="warning" icon-type="warning" @cancel="cancelDelete" @confirm="remove" />
 </template>
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import HomeworkGradingFields from './HomeworkGradingFields.vue'
 import { isValidMaxScore, useHomework, type GradingType, type HomeworkListItem } from '@/composables/useHomework'
+import { useBackClose } from '@/composables/useBackClose'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import AssignmentAttachmentEditor, { type AssignmentDraft } from './AssignmentAttachmentEditor.vue'
 import HomeworkContextTags from './HomeworkContextTags.vue'
-const props = defineProps<{ homework: HomeworkListItem; disabled?: boolean; studentName?: string | null; subjectName?: string }>()
+const props = defineProps<{ homework: HomeworkListItem; disabled?: boolean; /** Reads the homework again into `homework`; says whether it could. */ reload?: () => Promise<boolean>; studentName?: string | null; subjectName?: string }>()
 const emit = defineEmits<{ saved: []; deleted: []; 'active-change': [active: boolean] }>()
 const { updateAssignment, deleteAssignment } = useHomework()
 const { showToast } = useToast()
 const editing = ref(false), saving = ref(false), confirmDelete = ref(false), deleting = ref(false)
 const confirmReset = ref(false)
+const confirmDiscard = ref(false)
 const reviewTimestamp = ref<string>()
+/** The homework changed elsewhere since the form opened. */
+const outdated = ref(false), reading = ref(false), latestNote = ref('')
 const menuOpen = ref(false)
 const actionsRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
-const editTitleRef = ref<HTMLElement | null>(null)
 const menuButtons = () => Array.from(menuRef.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])
 const closeMenu = (restoreFocus = false) => { menuOpen.value = false; if (restoreFocus) triggerRef.value?.focus() }
 const toggleMenu = async () => {
@@ -137,8 +149,6 @@ watch(menuOpen, (open, _, cleanup) => {
 watch(() => props.disabled, disabled => { if (disabled) closeMenu() })
 watch([editing, confirmDelete], ([edit, confirm]) => {
   emit('active-change', edit || confirm)
-  // Focus the heading without opening a mobile keyboard or scrolling the form.
-  if (edit) void nextTick(() => { if (editing.value) editTitleRef.value?.focus({ preventScroll: true }) })
   if (!edit && !confirm) void nextTick(() => triggerRef.value?.focus())
 }, { flush: 'sync' })
 const title = ref(''), instructions = ref(''), deadline = ref(''), startDate = ref(''), error = ref('')
@@ -168,6 +178,10 @@ const gradingChanged = computed(() => canEditGrading.value && (
 const openEdit = () => {
   if (!props.homework.canEdit || props.disabled || saving.value || deleting.value) return
   closeMenu()
+  fillForm()
+  error.value = ''; outdated.value = false; latestNote.value = ''; editing.value = true
+}
+const fillForm = () => {
   const task = props.homework
   title.value = task.title || ''
   instructions.value = task.assignmentInstructions ?? task.detail?.assignmentInstructions ?? ''
@@ -185,14 +199,58 @@ const openEdit = () => {
     exercise: task.attachments?.find(a => a.kind === 'link' && a.url?.includes('/analysis-reports/') &&
       a.url.endsWith('&exercise=1'))?.url ?? undefined,
   }
-  error.value = ''; editing.value = true
+  opened.value = formState()
 }
-const canSave = computed(() => props.homework.canEdit && !saving.value && !attachments.value.busy && !!title.value.trim()
-  && (!canEditGrading.value || gradingType.value !== 'Points' || isValidMaxScore(maxScore.value))
-  && attachments.value.links.every(link => /^https?:\/\/\S+$/i.test(link.trim()))
-  && (props.homework.homeworkType !== 'Normal' || !deadline.value || Number.isFinite(new Date(deadline.value).getTime()))
-  && (props.homework.homeworkType !== 'PeriodicCheckIn' || props.homework.hasSubmissions || (!!startDate.value && periodDays.value >= 1)))
-const closeEdit = () => { if (!saving.value && !attachments.value.busy && !confirmReset.value) editing.value = false }
+const fields = { title, instructions, deadline, startDate, periodDays, gradingType, maxScore }
+/** Takes over what changed elsewhere, except in the fields the teacher has changed here. */
+const readLatest = async () => {
+  if (reading.value || !props.reload) return
+  const id = props.homework.id, before = JSON.parse(opened.value) as unknown[]
+  reading.value = true
+  const done = await props.reload()
+  reading.value = false
+  if (disposed || !editing.value || id !== props.homework.id) return
+  if (!done) { error.value = '暂时读不到最新内容，请重试。'; return }
+  const now = JSON.parse(formState()) as unknown[], mine = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.value]))
+  const files = attachments.value, changed = (index: number) => JSON.stringify(now[index]) !== JSON.stringify(before[index])
+  const own = Object.keys(fields).map((_, index) => changed(index)), ownFiles = [7, 8, 9].some(changed)
+  fillForm()
+  Object.entries(fields).forEach(([name, field], index) => { if (own[index]) (field as { value: unknown }).value = mine[name] })
+  if (ownFiles) attachments.value = files
+  error.value = ''; outdated.value = false
+  latestNote.value = own.some(Boolean) || ownFiles ? '已读取最新内容，你改过的地方保留着，确认后再保存。' : '已读取最新内容。'
+}
+/** The form as the teacher last saw it saved, to tell a change from a look. */
+const formState = () => JSON.stringify([title.value, instructions.value, deadline.value, startDate.value, periodDays.value, gradingType.value, maxScore.value,
+  attachments.value.images.map(item => item.path ?? item.partId), attachments.value.links, attachments.value.exercise])
+const opened = ref('')
+useLeaveGuard(computed(() => editing.value && formState() !== opened.value))
+/** What keeps 保存修改 from working, in form order. */
+const blocker = computed(() => {
+  if (!title.value.trim()) return '请填写作业标题'
+  if (props.homework.homeworkType === 'Normal' && deadline.value && !Number.isFinite(new Date(deadline.value).getTime())) return '请填写有效的截止日期'
+  if (props.homework.homeworkType === 'PeriodicCheckIn' && !props.homework.hasSubmissions) {
+    if (!startDate.value) return '请选择开始日期'
+    if (!(periodDays.value >= 1)) return '请填写打卡天数'
+  }
+  if (attachments.value.busy) return '图片上传完就可以保存'
+  const badLink = attachments.value.links.findIndex(link => !/^https?:\/\/\S+$/i.test(link.trim()))
+  if (badLink >= 0) return attachments.value.links[badLink].trim() ? '参考链接要以 http:// 或 https:// 开头' : '参考链接还空着，请填写或移除'
+  if (canEditGrading.value && gradingType.value === 'Points' && !isValidMaxScore(maxScore.value)) return '请填写有效的满分'
+  return ''
+})
+const canSave = computed(() => props.homework.canEdit && !saving.value && !blocker.value)
+const closeEdit = () => {
+  if (saving.value || attachments.value.busy || confirmReset.value) return
+  if (formState() !== opened.value) confirmDiscard.value = true
+  else editing.value = false
+}
+const discardEdit = () => { confirmDiscard.value = false; editing.value = false }
+useBackClose(menuOpen, () => closeMenu(true))
+useBackClose(editing, closeEdit)
+useBackClose(confirmReset, () => { if (!saving.value) confirmReset.value = false })
+useBackClose(confirmDiscard, () => { confirmDiscard.value = false })
+useBackClose(confirmDelete, () => cancelDelete())
 const cancelDelete = () => { if (!deleting.value) confirmDelete.value = false }
 const openDelete = () => {
   if (!props.homework.canDelete || props.disabled || saving.value || deleting.value) return
@@ -212,7 +270,7 @@ const saveConfirmed = async () => {
 }
 const persistEdit = async (confirmResetForUpdatedAt?: string) => {
   const id = props.homework.id
-  saving.value = true; error.value = ''
+  saving.value = true; error.value = ''; outdated.value = false; latestNote.value = ''
   try {
     const date = deadline.value ? new Date(`${deadline.value}T23:59:59.999`).toISOString() : ''
     const result = await updateAssignment(id, {
@@ -231,8 +289,15 @@ const persistEdit = async (confirmResetForUpdatedAt?: string) => {
     })
     if (disposed || id !== props.homework.id) return
     if (result.success) { editing.value = false; showToast('作业已更新', 'success'); emit('saved') }
-    else error.value = result.message
-  } catch { if (!disposed && id === props.homework.id) error.value = '保存失败，请重试' }
+    else {
+      outdated.value = !!props.reload && (result.errorCode === 'HOMEWORK_CONFLICT' || result.errorCode === 'HOMEWORK_REVIEW_RESET_REQUIRED')
+      error.value = outdated.value ? '这份作业刚刚有变动，修改还没保存。读取最新内容后再保存，你改过的地方会保留。' : result.message
+    }
+  } catch {
+    if (disposed || id !== props.homework.id) return
+    outdated.value = !!props.reload
+    error.value = `没连上服务器，修改可能没有保存。你填的内容还在，请再试一次${outdated.value ? '，或先读取最新内容核对' : ''}。`
+  }
   finally { confirmReset.value = false; saving.value = false }
 }
 const remove = async () => {
@@ -247,7 +312,13 @@ const remove = async () => {
       showToast(result.cleanupPending ? '作业已删除，图片清理将自动重试' : '作业及附带的图片已删除', result.cleanupPending ? 'warning' : 'success')
       emit('deleted')
     } else { confirmDelete.value = false; showToast(result.message, 'warning'); emit('saved') }
-  } catch { if (!disposed && id === props.homework.id) showToast('删除结果未确认，请刷新后查看', 'warning') }
+  } catch {
+    if (disposed || id !== props.homework.id) return
+    // Reading it again settles whether it is gone.
+    confirmDelete.value = false
+    showToast('没连上服务器，删除结果未确认，正在重新读取', 'warning')
+    emit('saved')
+  }
   finally { deleting.value = false }
 }
 watch(() => props.homework.id, () => { closeMenu(); editing.value = false; confirmDelete.value = false; confirmReset.value = false; error.value = '' })

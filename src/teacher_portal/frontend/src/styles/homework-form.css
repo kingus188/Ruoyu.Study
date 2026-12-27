@@ -100,6 +100,7 @@
   cursor: pointer;
 }
 .homework-form-drawer .hw-clear:hover { text-decoration: underline; }
+@media (pointer: coarse) { .homework-form-drawer .hw-clear { position: relative; } .homework-form-drawer .hw-clear::after { content: ""; position: absolute; inset: -6px -4px -6px 0; } }
 .homework-form-drawer .hw-form-note {
   padding: 11px 14px;
   border-radius: 10px;
@@ -118,6 +119,24 @@
   font-size: 13px;
   line-height: 1.6;
 }
+.edit-homework-drawer.drawer-container > .drawer-footer { flex-wrap: wrap; }
+.homework-form-drawer .hw-edit-result { flex: 1 1 100%; margin: 0; }
+.homework-form-drawer .hw-edit-blocker { flex: 1 1 0; min-width: 160px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
+.homework-form-drawer .hw-alert.hw-edit-result { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.homework-form-drawer .hw-edit-result > span { flex: 1 1 260px; }
+.homework-form-drawer .hw-alert-action {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--color-accent-red) 30%, transparent);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.homework-form-drawer .hw-alert-action:focus-visible { outline: 2px solid var(--color-accent-red); outline-offset: 2px; }
 .homework-form-drawer .hw-grading { padding-top: 20px; border-top: 1px solid var(--color-border-subtle); margin-bottom: 0; }
 .homework-form-drawer .grading-option { min-height: 44px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .homework-form-drawer .grading-option:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
@@ -143,6 +162,15 @@
   .homework-form-drawer > .drawer-body { padding: 18px var(--drawer-inset) 24px; }
   .homework-form-drawer > .drawer-footer { padding: 12px var(--drawer-inset) max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
   .homework-form-drawer .hw-field .hw-input { font-size: 16px; }
+}
+@media (max-width: 479px) {
+  .homework-form-drawer .hw-edit-blocker { flex-basis: 100%; }
+}
+/* Enlarged to 400% (or on a very low screen) the whole form scrolls, its buttons included. */
+@media (max-height: 340px) {
+  .drawer-overlay > .drawer-container.edit-homework-drawer { display: block; overflow-y: auto; }
+  .drawer-overlay > .drawer-container.edit-homework-drawer > .drawer-body { overflow: visible; }
+  .drawer-overlay > .drawer-container.edit-homework-drawer > .drawer-handle { display: none; }
 }
 @media (max-width: 359px) {
   .homework-form-drawer .hw-row { grid-template-columns: minmax(0, 1fr); gap: 0; }

@@ -30,7 +30,7 @@
     </RecordPhotoGallery>
     <section v-if="showMarks && notes.length" class="exam-notes" aria-label="本页批注">
       <h4>本页批注</h4>
-      <p v-for="note in notes" :key="note.id">{{ note.text }}</p>
+      <p v-for="note in notes" :key="note.id">{{ annotationPlainText(note.text) }}</p>
     </section>
     <ImagePreview v-model:visible="zoom" v-model:index="index" gallery-gestures :initial-index="index"
       :image-urls="pages" :thumbnail-urls="thumbs" :original-urls="originals" :load-original="loadOriginal">
@@ -45,7 +45,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { parseAnnotationDocument } from '../../utils/homeworkAnnotation'
+import { annotationPlainText, parseAnnotationDocument } from '../../utils/homeworkAnnotation'
 import HomeworkAnnotationOverlay from './HomeworkAnnotationOverlay.vue'
 import type { Exam } from '../../utils/examArchive'
 import { exportExamPdf } from '../../utils/examPdf'
