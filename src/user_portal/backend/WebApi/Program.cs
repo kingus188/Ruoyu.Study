@@ -228,6 +228,7 @@ builder.Services.AddHttpClient("AnalysisArchive", client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
 
 var app = builder.Build();
+await app.Services.GetRequiredService<McpGrants>().InitializeAsync(app.Lifetime.ApplicationStopping);
 var identityTrust = app.Services
     .GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityAuthenticationOptions>>()
     .Value;
