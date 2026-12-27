@@ -120,13 +120,17 @@ internal sealed class SkillProtocol(RequestDelegate next)
         if (method == "ping") return new { resultType };
         if (method == "tools/call")
         {
-            var call = new CallToolRequestParams { Name = String(args, "name")! };
+            var call = new CallToolRequestParams
+            {
+                Name = String(args, "name")!,
+                Meta = System.Text.Json.Nodes.JsonObject.Create(args.GetProperty("_meta"))
+            };
             if (args.TryGetProperty("arguments", out var inputs))
             {
                 if (inputs.ValueKind != JsonValueKind.Object) throw new McpException("Invalid arguments.");
                 call.Arguments = inputs.Deserialize<Dictionary<string, JsonElement>>();
             }
-            var result = await router.InvokeAsync(access, call, ct);
+            var result = await directory.InvokeAsync(access, call, ct);
             return new { resultType, result.Content, result.IsError, result.StructuredContent };
         }
         if (method is not ("tools/list" or "resources/list" or "resources/read" or "skills/list" or "skills/get")) return null;

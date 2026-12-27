@@ -45,6 +45,8 @@ Use a provider that serves approved teaching resources and enable both `Mcp__Pro
 
 The gateway pins provider, package name, version, required grants and manifest digest in reviewed policy. It verifies the manifest and UTF-8 contents on each lookup. There is no shared content cache. Responses are private with zero lifetime, and the single-page skill catalog rejects cursors. If a provider ships an incompatible bundle, its skill disappears until the matching policy is admitted. Other packages and mistake readers remain independent.
 
+For a skill run, copy the entry’s `_meta["ruoyu.study/release"]` object into the same field on each `tools/call` request. Both transports check its version, digest, granted capabilities and current availability before forwarding. A stale pin returns an explicit incompatibility error. Existing unpinned family reads still work. No writes are enabled by this release.
+
 To exercise the exact Emenda release, set `RUOYU_TEST_SUMMARY_PACKAGE` to its absolute built package directory and run `dotnet test UserPortal.sln -c Release --filter FullyQualifiedName~McpGatewayTests`. Without the variable the tests use a synthetic package.
 
 ## Device protocol

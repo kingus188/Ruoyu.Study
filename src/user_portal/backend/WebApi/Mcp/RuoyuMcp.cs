@@ -90,8 +90,10 @@ internal static class RuoyuMcp
                     var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
                     if (Router(http) is { } router && context.Params is { } request)
                     {
-                        if (Skills(http) is { } skills && SkillDirectory.Fallback.Any(t => t.Name == request.Name))
-                            return await skills.FallbackAsync(Access(http), request, ct);
+                        if (Skills(http) is { } skills)
+                            return SkillDirectory.Fallback.Any(t => t.Name == request.Name)
+                                ? await skills.FallbackAsync(Access(http), request, ct)
+                                : await skills.InvokeAsync(Access(http), request, ct);
                         return await router.InvokeAsync(Access(http), request, ct);
                     }
                     return await next(context, ct);

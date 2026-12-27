@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 
@@ -48,6 +49,25 @@ internal sealed class SkillDirectory(ProviderRouter router, ILogger<SkillDirecto
         }
         if (!await access.StillGrantedAsync(ct)) throw new McpException("Access denied.");
         return packages.GroupBy(p => p.Entry).Where(g => g.Count() == 1).Select(g => g.Single()).ToArray();
+    }
+
+    internal async Task<CallToolResult> InvokeAsync(ProviderAccess access, CallToolRequestParams request, CancellationToken ct)
+    {
+        if (request.Meta?.TryGetPropertyValue("ruoyu.study/release", out var pin) == true)
+        {
+            var visible = await router.ListAsync(access, [], null, ct);
+            var packages = await AvailableAsync(access, visible.Tools, ct);
+            if (pin is not JsonObject release || !packages.Any(p =>
+                p.Release.Required.Contains(request.Name) &&
+                JsonNode.DeepEquals(release["version"], JsonValue.Create(p.Release.Version)) &&
+                JsonNode.DeepEquals(release["sha256"], JsonValue.Create(p.Release.Digest))))
+                return new CallToolResult
+                {
+                    IsError = true,
+                    Content = [new TextContentBlock { Text = "Incompatible skill release. Reload the skill before continuing." }]
+                };
+        }
+        return await router.InvokeAsync(access, request, ct);
     }
 
     internal async Task<CallToolResult> FallbackAsync(ProviderAccess access, CallToolRequestParams request, CancellationToken ct)

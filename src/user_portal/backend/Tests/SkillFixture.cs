@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using WebApi.Mcp;
@@ -97,6 +98,16 @@ internal sealed class SkillFixture
         Assert.True((await NativeAsync(agent, "resources/read", uri + "/../file", ct)).TryGetProperty("error", out _));
         Assert.True((await NativeAsync(agent, "skills/list", null, ct, "old")).TryGetProperty("error", out _));
         Assert.Equal(-32020, (await NativeAsync(agent, "resources/read", uri, ct, mismatch: true)).GetProperty("error").GetProperty("code").GetInt32());
+        var pinned = new CallToolRequestParams
+        {
+            Name = "mistake_summary",
+            Meta = new JsonObject { ["ruoyu.study/release"] = JsonObject.Create(release) }
+        };
+        Assert.False((await client.CallToolAsync(pinned, ct)).IsError is true);
+        pinned.Meta["ruoyu.study/release"]!["version"] = "0.0.1";
+        var denied = await client.CallToolAsync(pinned, ct);
+        Assert.True(denied.IsError);
+        Assert.Contains("Incompatible skill release", Assert.IsType<TextContentBlock>(Assert.Single(denied.Content)).Text);
         Damaged = true;
         Assert.Empty((await NativeAsync(agent, "skills/list", null, ct)).GetProperty("result").GetProperty("skills").EnumerateArray());
         Assert.DoesNotContain(await client.ListToolsAsync(cancellationToken: ct), t => t.Name == "get_skill");
