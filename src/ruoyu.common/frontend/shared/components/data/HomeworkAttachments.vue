@@ -63,7 +63,10 @@ import ImagePreview from './ImagePreview.vue'
 import { resolveImageUrl } from '../../utils/url'
 export interface HomeworkAttachment { id?: string; kind: string; imagePath?: string | null; url?: string | null; displayName?: string | null; sortOrder?: number }
 const props = defineProps<{ attachments?: HomeworkAttachment[] | null; fetcher?: (url: string) => Promise<Response>; studentId?: string }>()
+const emit = defineEmits<{ 'preview-change': [open: boolean] }>()
 const preview = ref(false)
+watch(preview, open => emit('preview-change', open))
+defineExpose({ closePreview: () => { preview.value = false } })
 const previewIndex = ref(0)
 const images = computed(() => (props.attachments ?? []).filter(a => a.kind === 'image' && a.imagePath))
 const assignmentLinks = computed(() => (props.attachments ?? []).flatMap(item => {

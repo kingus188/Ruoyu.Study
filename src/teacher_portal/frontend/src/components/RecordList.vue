@@ -33,7 +33,7 @@
         </button>
       </div>
       <template v-if="isHomeworkBoard && isLoggedIn">
-        <p v-if="homeworkSummary" class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0 }">{{ homeworkSummary }}</p>
+        <p class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0, 'is-blank': !homeworkSummary }">{{ homeworkSummary || '&nbsp;' }}</p>
         <PracticeTypeSwitch v-model="practiceType" class="board-type" />
       </template>
     </div>
@@ -59,7 +59,7 @@
     <template v-if="showArchive">
     <!-- The top bar and the page heading already name the student and the page; the board's own title is for screen readers. -->
     <template v-if="isHomeworkBoard">
-      <h2 class="section-title board-name">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
+      <h2 ref="boardNameRef" class="section-title board-name" tabindex="-1">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
       <div v-glide="'line'" class="ip-tabs" role="group" aria-label="按状态筛选">
         <button
           v-for="filter in homeworkFilters"
@@ -82,9 +82,9 @@
       <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>
 
-    <p v-if="listError && !practiceOnly" class="ip-alert" role="alert">{{ listError }} <button type="button" aria-label="重试列表" @click="loadRecords">重试</button></p>
+    <p v-if="listError && !practiceOnly" class="ip-alert" role="alert">{{ listError }} <button type="button" aria-label="重试列表" @click="retryList">重试</button></p>
     <p v-if="practiceOnly && practiceState === 'failed'" class="ip-alert" role="alert">暂时读不到错题重练 <button type="button" @click="changed">重试</button></p>
-    <div class="record-list-container">
+    <div ref="listTopRef" class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <div v-if="practiceOnly ? practiceState === 'loading' : isLoading" key="loading">
           <SkeletonCard :variant="isHomeworkBoard ? 'homework-rows' : 'record'" :count="isHomeworkBoard ? 5 : 3" />
@@ -97,11 +97,11 @@
           description="选择年级后即可查看该学生的错题。"
         />
         <EmptyState
-          v-else-if="homeworkGroups.length === 0 && isHomeworkBoard && !listError && !practiceUnread"
+          v-else-if="homeworkFilters[0]!.count === 0 && isHomeworkBoard && !listError && !practiceUnread"
           key="empty-homework"
           icon="inbox"
-          title="当前学生暂无作业"
-          description="可以新建通用作业或打卡任务。"
+          :title="practiceOnly ? '暂无错题重练' : practiceType === 'ordinary' && practiceRows.length ? '暂无普通作业' : '当前学生暂无作业'"
+          :description="practiceOnly ? '布置给这位学生的错题重练会出现在这里。' : '可以新建通用作业或打卡任务。'"
         />
         <EmptyState
           v-else-if="isMistakeBook && recordList.length === 0 && !listError"
@@ -114,7 +114,7 @@
           <section v-for="group in homeworkGroups" :key="group.value" class="homework-group">
             <h3 class="ip-group-title" :data-tone="{ submitted: 'blue', ongoing: 'yellow', reviewed: 'green' }[group.value]">
               {{ group.label }}
-              <span class="ip-group-count">{{ group.items.length + group.practice.length }}</span>
+              <span class="ip-group-count">{{ groupCountText(group) }}</span>
             </h3>
             <div class="group-items">
               <PracticeCard v-for="task in group.practice" :key="task.id" class="homework-card-shell" :task="task" teacher
@@ -133,7 +133,8 @@
               />
             </div>
           </section>
-          <EmptyState v-if="homeworkGroups.length === 0 && !practiceUnread && (recordList.length > 0 || !listError)" icon="search" title="当前筛选下没有任务" />
+          <EmptyState v-if="homeworkGroups.length === 0 && !practiceUnread && (!listError || (recordList.length > 0 && !multiPage))" :icon="allReviewed ? 'check' : 'search'" :title="allReviewed ? '都批完了' : '当前筛选下没有任务'"
+            :description="allReviewed ? '学生提交新的作业后会出现在这里。' : homeworkFilter === 'ongoing' && !practiceOnly && multiPage ? '进行中的任务在其他页，可以翻页查看。' : undefined" />
         </div>
         <TransitionGroup
           v-else
@@ -155,7 +156,7 @@
     </div>
 
     <ListPagination
-      v-if="totalPages > 1 && (isMistakeBook || !practiceOnly)"
+      v-if="totalPages > 1 && (isMistakeBook || !practiceOnly) && !(isHomeworkBoard && listError && !homeworkGroups.length)"
       :current-page="currentPage"
       :total-pages="totalPages"
       :label="isHomeworkBoard ? '作业分页' : '错题分页'"
@@ -195,7 +196,7 @@
       :visible="showCreateTask"
       :initial-task-type="createTaskInitialType"
       @close="showCreateTask = false"
-      @created="loadRecords"
+      @created="handleTaskCreated"
     />
 
     <TaskProgressModal
@@ -203,7 +204,7 @@
       :homework-id="progressHomeworkId"
       :student-id="selectedStudent?.id ?? null"
       :task-title="progressTaskTitle"
-      @changed="loadRecords"
+      @changed="loadRecords()"
       @close="showTaskProgress = false"
     />
     <NormalHomeworkReviewModal
@@ -211,8 +212,12 @@
       :homework-id="normalHomeworkId"
       :student-id="selectedStudent?.id ?? null"
       :student-name="selectedStudent?.name ?? null"
-      @close="showNormalHomework = false"
+      :title="normalHomeworkTitle"
+      :next="nextReview"
+      :next-loading="findingNext"
+      @close="closeReview"
       @reviewed="handleHomeworkReviewed"
+      @next="openNextReview"
     />
   </div>
 </template>
@@ -283,6 +288,7 @@ const clearStudentData = () => {
   closeDetail()
   recordList.value = []; totalCount.value = 0; totalPages.value = 0; listError.value = ''; subjectCounts.value = null
   homeworkDetails.value = {}; homeworkProgress.value = {}; homeworkFilter.value = 'all'
+  boardTotal.value = 0; statusTotals.value = null
 }
 
 const totalCount = ref(0)
@@ -324,12 +330,26 @@ const regularRows = computed(() => practiceOnly.value ? [] : recordList.value)
 const practiceRows = computed(() => practiceFeed.value.filter(r => selectedSubject.value == null || r.subject === Number(selectedSubject.value)))
 const practiceGroup = (state:string): HomeworkGroup => state === 'pending' ? 'ongoing' :
   ['completed','canceled'].includes(state) ? 'reviewed' : 'submitted'
+/**
+ * A board longer than one page. Its tabs then count every page from the server's totals, and 待批阅 and 已批阅
+ * ask the server for their own pages; check-ins carry no status, so 进行中 still sorts the loaded page.
+ */
+const boardTotal = ref(0)
+const statusTotals = ref<Record<number, number> | null>(null)
+const multiPage = computed(() => isHomeworkBoard.value && boardTotal.value > pageSize.value && !!statusTotals.value)
+const serverStatus = computed(() => multiPage.value && !practiceOnly.value
+  ? ({ submitted: 2, reviewed: 3 } as Record<string, number>)[homeworkFilter.value] : undefined)
+const serverCount = (group: HomeworkGroup) => {
+  const submitted = Number(statusTotals.value?.[2]) || 0, reviewed = Number(statusTotals.value?.[3]) || 0
+  return group === 'submitted' ? submitted : group === 'reviewed' ? reviewed : Math.max(0, boardTotal.value - submitted - reviewed)
+}
 const homeworkFilters = computed(() => {
   const counts = { submitted: 0, ongoing: 0, reviewed: 0 }
   practiceRows.value.forEach(item => { counts[practiceGroup(item.state)]++ })
-  regularRows.value.forEach(item => { counts[homeworkGroupOf(item)]++ })
+  if (multiPage.value && !practiceOnly.value) (Object.keys(counts) as HomeworkGroup[]).forEach(group => { counts[group] += serverCount(group) })
+  else regularRows.value.forEach(item => { counts[homeworkGroupOf(item)]++ })
   return [
-    { value: 'all' as const, label: '全部', count: regularRows.value.length + practiceRows.value.length },
+    { value: 'all' as const, label: '全部', count: counts.submitted + counts.ongoing + counts.reviewed },
     ...(Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[]).map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], count: counts[value] })),
   ]
 })
@@ -339,16 +359,26 @@ const homeworkSummary = computed(() => {
   if (isLoading.value || homeworkFilters.value[0]!.count === 0) return ''
   const waiting = homeworkFilters.value[1]!.count
   const now = Date.now()
-  const overdue = regularRows.value.filter(item => item.taskType !== 'PeriodicCheckIn' && item.status === '1'
+  // Overdue work is found row by row, so it is left out while the rows are only part of the board.
+  const overdue = multiPage.value ? 0 : regularRows.value.filter(item => item.taskType !== 'PeriodicCheckIn' && item.status === '1'
     && typeof item.deadline === 'string' && !!item.deadline && new Date(item.deadline).getTime() < now).length
   const parts = [waiting ? `${waiting} 份待批阅` : '没有待批阅的作业']
   if (overdue) parts.push(`${overdue} 份已过截止未提交`)
   return parts.join(' · ')
 })
+/** 待批阅 is empty because every submission has been reviewed. */
+const allReviewed = computed(() => homeworkFilter.value === 'submitted' && !practiceOnly.value && homeworkFilters.value[1]!.count === 0 && homeworkFilters.value[3]!.count > 0)
 const homeworkGroups = computed(() => (Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[])
   .filter(value => homeworkFilter.value === 'all' || homeworkFilter.value === value)
   .map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], practice: practiceRows.value.filter(r => (practiceOnly.value || currentPage.value === 1) && practiceGroup(r.state) === value), items: regularRows.value.filter(item => homeworkGroupOf(item) === value) }))
   .filter(group => group.items.length + group.practice.length > 0))
+
+/** A group that goes on over other pages says how much of it this page holds. */
+const groupCountText = (group: { value: HomeworkGroup; items: RecordItem[]; practice: unknown[] }) => {
+  const shown = group.items.length + group.practice.length
+  const total = homeworkFilters.value.find(filter => filter.value === group.value)?.count ?? shown
+  return total > shown ? `本页 ${shown}，共 ${total}` : String(shown)
+}
 
 // Card extras the homework list does not carry, read in the background per card.
 const homeworkDetails = ref<Record<string, HomeworkListItem['detail']>>({})
@@ -387,6 +417,20 @@ const progressHomeworkId = ref<string | null>(null)
 const progressTaskTitle = ref('')
 const showNormalHomework = ref(false)
 const normalHomeworkId = ref<string | null>(null)
+const normalHomeworkTitle = ref('')
+/** Waiting rows in the order to review them, set when one opens: the rows after it, then those above. Reloading the list must not reshuffle it. */
+const reviewQueue = ref<string[]>([])
+/** The open homework is one of the waiting, also when it came from a page that is not loaded. */
+const openWaiting = ref(false)
+/** The submissions still waiting besides the open one. */
+const nextReview = computed(() => {
+  const rows = recordList.value.filter(item => item.taskType === 'Normal')
+  const place = (item: RecordItem) => { const index = reviewQueue.value.indexOf(item.id); return index < 0 ? Infinity : index }
+  const waiting = rows.filter(item => item.status === '2' && item.id !== normalHomeworkId.value).sort((a, b) => place(a) - place(b) || 0)
+  const total = Number(statusTotals.value?.[2]) || 0
+  const remaining = Math.max(waiting.length, multiPage.value ? total - (openWaiting.value ? 1 : 0) : 0)
+  return remaining > 0 ? { id: waiting[0]?.id, title: waiting[0]?.title ?? '', remaining } : null
+})
 
 // 新建任务。
 const openCreateTask = (type?: TaskType) => {
@@ -472,6 +516,8 @@ const emptyStateDesc = computed(() => {
 watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value, archiveGrade.value] as const, (next, previous) => {
   invalidateList()
   if (!next[0] || next[1] !== previous?.[1] || next[3] !== previous?.[3]) clearStudentData()
+  // The totals belong to the subject that was on screen.
+  boardTotal.value = 0; statusTotals.value = null
   currentPage.value = 1
   if (next[0]) {
     const generation = listGeneration
@@ -486,6 +532,13 @@ watch(isLoggedIn, loggedIn => {
   if (loggedIn && !disposed) void loadEnumOptions()
 }, { flush: 'post' })
 
+// On a board of several pages these tabs are server pages of their own.
+watch([homeworkFilter, serverStatus], ([, next], [, previous]) => {
+  if (!boardTotal.value || !multiPage.value || disposed || (next === previous && currentPage.value === 1)) return
+  currentPage.value = 1
+  void loadRecords()
+})
+
 const setCategory = (category: string) => {
  if (!isLoggedIn.value) {
     activeCategory.value = category
@@ -498,17 +551,28 @@ const setCategory = (category: string) => {
   loadRecords()
 }
 
-const goToPage = (page: number) => {
+/** A page that could not be read: the pager names the one on screen, and 重试 asks for this one again. */
+let wantedPage = 0
+const goToPage = async (page: number) => {
   if (page < 1 || page > totalPages.value) return
+  const shown = currentPage.value
   currentPage.value = page
-  loadRecords()
+  const read = loadRecords()
+  // The pager is at the foot of the list; the new page starts at its head.
+  listTopRef.value?.scrollIntoView?.({ block: 'start' })
+  await read
+  if (listError.value && currentPage.value === page && recordList.value.length) { currentPage.value = shown; wantedPage = page }
 }
+const retryList = () => wantedPage ? goToPage(wantedPage) : loadRecords()
+const listTopRef = ref<HTMLElement | null>(null)
 
 const MIN_LOADING_TIME = 250
 
-const loadRecords = async () => {
+/** `quiet` keeps the rows on screen while they are read again, so the list does not flash or lose its place. */
+const loadRecords = async ({ quiet = false } = {}) => {
   if (isMistakeBook.value && practiceReady.value && practiceBook.value) return practiceBook.value.reload()
   invalidateList()
+  wantedPage = 0
   if (!isLoggedIn.value || !selectedStudent.value || disposed) { clearStudentData(); return }
   if (isMistakeBook.value && !archiveGrade.value) return
   const controller = new AbortController()
@@ -523,7 +587,7 @@ const loadRecords = async () => {
     current: () => !disposed && !controller.signal.aborted && isLoggedIn.value && generation === listGeneration &&
       student === (selectedStudent.value?.id ?? null) && subject === selectedSubject.value && page === currentPage.value && category === activeCategory.value }
   const startTime = Date.now()
-  isLoading.value = true
+  isLoading.value = !quiet || recordList.value.length === 0
   listError.value = ''
   try {
     if (category === 'mistake') {
@@ -536,11 +600,11 @@ const loadRecords = async () => {
     const elapsed = Date.now() - startTime
     if (elapsed < MIN_LOADING_TIME) await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
   } catch (error) {
-    if (context.current() && !(error instanceof DOMException && error.name === 'AbortError')) listError.value = '列表暂不可用，请重试'
+    if (context.current() && !(error instanceof DOMException && error.name === 'AbortError')) listError.value = recordList.value.length ? '列表没有刷新，请重试' : '列表暂不可用，请重试'
   } finally { if (context.current()) isLoading.value = false }
 }
 
-defineExpose({ refresh: loadRecords, openCreateTask })
+defineExpose({ refresh: () => loadRecords(), openCreateTask })
 
 /** Read the total for each assigned subject; a failure only hides the numbers. */
 const loadSubjectCounts = async (context: ListRequest) => {
@@ -611,16 +675,21 @@ const loadHomeworkRecords = async (context: ListRequest) => {
   await loadEnumOptions()
   if (!context.current()) return
 
+  const status = serverStatus.value
   // 作业列表以当前学生为主体；BFF 校验当前教师确实管辖该学生。
   const result = await fetchTeacherTasks({
     studentId: context.student,
     subject: context.subject ?? undefined,
+    status,
     page: context.page,
     size: pageSize.value,
   }, context.signal)
   if (!context.current()) return
 
   if (result.success && result.items) {
+    // Reviewing the last submission of the last page leaves that page behind: step back to one that exists.
+    const lastPage = result.totalPages ?? 0
+    if (!result.items.length && context.page > lastPage && lastPage > 0) { currentPage.value = lastPage; void loadRecords(); return }
     if (result.items.some(item => !['Normal', 'PeriodicCheckIn'].includes(item.homeworkType))) throw new Error('Unsupported homework type.')
     recordList.value = result.items.map((item): RecordItem => ({
       id: item.id,
@@ -653,7 +722,12 @@ const loadHomeworkRecords = async (context: ListRequest) => {
     // instead of a separate status=2&page=1&size=1 round trip.
     publishHomeworkSubmittedCount(result.statusCounts ? Number(result.statusCounts[2]) || 0 : null)
 
-    homeworkDetails.value = {}; homeworkProgress.value = {}
+    if (status === undefined) boardTotal.value = totalCount.value
+    statusTotals.value = result.statusCounts ?? null
+
+    // Cards that are read again keep what they show until the fresh answer replaces it.
+    const kept = <T,>(extras: Record<string, T>) => Object.fromEntries(recordList.value.filter(item => extras[item.id]).map(item => [item.id, extras[item.id]!]))
+    homeworkDetails.value = kept(homeworkDetails.value); homeworkProgress.value = kept(homeworkProgress.value)
     void loadHomeworkExtras(context)
   } else { throw new Error('Homework list unavailable.') }
 }
@@ -691,8 +765,7 @@ const handleCardClick = (item: RecordItem) => {
     if (item.taskType === 'PeriodicCheckIn' || item.homeworkType === 'PeriodicCheckIn') {
       handleViewProgress(item.id, item.title ?? '')
     } else {
-      normalHomeworkId.value = item.id
-      showNormalHomework.value = true
+      openReview(item.id, item.title)
     }
   }
 }
@@ -743,9 +816,71 @@ const openDetailPreview = (urls: string[], index: number) => {
   showImagePreview.value = true
 }
 
-const handleHomeworkReviewed = () => {
+const boardNameRef = ref<HTMLElement | null>(null)
+/** Closing a review hands the keyboard back to its row, also after the row has moved to another group. */
+const focusRow = async (id: string | null) => {
+  await nextTick()
+  const active = globalThis.document?.activeElement
+  // The pressed button is still there while the panel fades out.
+  if (!active || showNormalHomework.value || (active !== document.body && !active.closest('.homework-detail-drawer'))) return
+  const row = Array.from(listTopRef.value?.querySelectorAll?.<HTMLElement>('[data-homework-id]') ?? []).find(el => el.dataset.homeworkId === id)
+  ;(row ?? boardNameRef.value)?.focus({ preventScroll: true })
+}
+const closeReview = () => {
+  showNormalHomework.value = false
+  findTicket++
+  findingNext.value = false
+  void focusRow(normalHomeworkId.value)
+}
+/** Looking up the next submission on another page; leaving or opening something else calls it off. */
+const findingNext = ref(false)
+let findTicket = 0
+const openReview = (id: string, title = '', isWaiting = recordList.value.some(item => item.id === id && item.status === '2')) => {
+  findTicket++
+  findingNext.value = false
+  const waiting = recordList.value.filter(item => item.taskType === 'Normal' && (item.status === '2' || item.id === id)).map(item => item.id)
+  const at = waiting.indexOf(id)
+  reviewQueue.value = [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(at, 0))]
+  normalHomeworkId.value = id
+  openWaiting.value = isWaiting
+  normalHomeworkTitle.value = title
+  showNormalHomework.value = true
+}
+/** The next submission is usually on this page; one on another page is looked up first. */
+const openNextReview = async () => {
+  const next = nextReview.value, student = selectedStudent.value?.id
+  if (!next || !student) { closeReview(); return }
+  if (next.id) { openReview(next.id, next.title); return }
+  if (findingNext.value) return
+  findingNext.value = true
+  const ticket = ++findTicket
+  const found = await fetchTeacherTasks({ studentId: student, subject: selectedSubject.value ?? undefined, status: 2, page: 1, size: 1 }).catch(() => null)
+  if (disposed || ticket !== findTicket || student !== selectedStudent.value?.id) return
+  const item = found?.items?.[0]
+  if (item) { openReview(item.id, item.title ?? '', true); return }
+  closeReview()
+  showToast(found?.success ? '没有待批阅的作业了' : '暂时读不到下一份，请从列表打开', found?.success ? 'success' : 'warning')
+}
+const handleHomeworkReviewed = async (id?: string, waiting = false) => {
+  // The homework is known to be reviewed, or to wait again; the list says so also when it fails to load once more.
+  if (id && id === normalHomeworkId.value && openWaiting.value !== waiting) {
+    openWaiting.value = waiting
+    const to = waiting ? 2 : 3, from = Number(recordList.value.find(item => item.id === id)?.status ?? 5 - to)
+    recordList.value = recordList.value.map(item => item.id === id ? { ...item, status: String(to) } : item)
+    const totals = statusTotals.value
+    if (totals && from !== to) {
+      statusTotals.value = { ...totals, [from]: Math.max(0, (Number(totals[from]) || 0) - 1), [to]: (Number(totals[to]) || 0) + 1 }
+      publishHomeworkSubmittedCount(Number(statusTotals.value[2]) || 0)
+    }
+  }
   // The reloaded task list publishes the fresh submitted-homework badge (useNavBadges).
-  loadRecords()
+  await loadRecords({ quiet: true })
+  if (!showNormalHomework.value) void focusRow(normalHomeworkId.value)
+}
+const handleTaskCreated = () => {
+  // New work waits for the student, so it would not show under a 待批阅 or 已批阅 page.
+  if (serverStatus.value !== undefined) homeworkFilter.value = 'all'
+  void loadRecords()
 }
 
 const handleViewProgress = (homeworkId: string, taskTitle = '') => {
@@ -925,12 +1060,16 @@ const openImageViewer = (item: RecordItem) => {
   border-radius: 50%;
   background: var(--color-accent-green);
 }
+@media (min-width: 768px) { .board-summary.is-blank { display: none; } }
 .board-summary.has-waiting { color: var(--color-text-secondary); }
 .board-summary.has-waiting::before { background: var(--color-accent-blue); box-shadow: 0 0 0 3px var(--color-accent-blue-bg); }
 
 @media (max-width: 767px) {
   .list-controls { gap: 12px 14px; }
   .board-type { width: 100%; }
+  /* A line of its own, also while it has nothing to say, so the switches below never move under a finger. */
+  .board-summary { width: 100%; }
+  .board-summary.is-blank { visibility: hidden; }
 }
 
 .homework-groups {
@@ -964,7 +1103,7 @@ const openImageViewer = (item: RecordItem) => {
 .record-list-container :deep(.skeleton-homework) { gap: 11px; padding-top: 8px; }
 
 
-.record-list-container {
+.record-list-container { scroll-margin-top: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;

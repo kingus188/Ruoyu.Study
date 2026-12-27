@@ -356,6 +356,11 @@ watch(isLoggedIn, (signedIn) => {
   transition: background 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
 }
 
+/* 34px to the eye, 44px to a finger. */
+@media (pointer: coarse) {
+  .head-action { position: relative; }
+  .head-action::after { content: ""; position: absolute; inset: -5px 0; }
+}
 .head-action:hover {
   background: var(--color-brand-light);
   transform: translateY(-1px);

@@ -1323,6 +1323,13 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
   cursor: default;
 }
 
+/* A finger gets a taller target than the control looks: list switches, status tabs and recovery buttons. */
+@media (pointer: coarse) {
+  :is(.ip-segment, .ip-tabs, .ip-alert.ip-alert) > button { position: relative; }
+  :is(.ip-segment, .ip-tabs) > button::after { content: ""; position: absolute; inset: -4px 0; }
+  .ip-alert.ip-alert > button::after { content: ""; position: absolute; inset: -6px -4px; }
+}
+
 /* Server image tiles: <a|button|div class="tile"><img v-image-state …></a> (`@shared/utils/imageState`).
    While the file loads the tile shimmers like a skeleton; when it can't be shown the image is hidden
    (its alt text stays for screen readers) and the tile shows an icon and 图片加载失败 instead of the

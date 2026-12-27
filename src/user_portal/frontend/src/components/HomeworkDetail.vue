@@ -230,6 +230,7 @@ import CalendarGrid from './CalendarGrid.vue'
 import HomeworkSubmitPanel from './HomeworkSubmitPanel.vue'
 import CheckInSubmitPanel from './CheckInSubmitPanel.vue'
 import { useNormalSubmission, useCheckInSubmission, type SubmissionReceipt } from '@/composables/useHomeworkSubmission'
+import { hasAnnotationMarks } from '@shared/utils/homeworkAnnotation'
 import HomeworkPageNotes from '@shared/components/data/HomeworkPageNotes.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
@@ -375,7 +376,7 @@ const checkInLabel = computed(() => {
 
 /** 教师批注按原图路径对应；没有批注或非作业原图（如打卡照片）时显示原图 */
 const annotationsByPath = computed(() =>
-  new Map((homework.value?.detail?.annotations ?? []).map(item => [item.sourceImagePath, item]))
+  new Map((homework.value?.detail?.annotations ?? []).filter(item => hasAnnotationMarks(item.documentJson)).map(item => [item.sourceImagePath, item]))
 )
 const annotationFor = (path: string | undefined) => (path ? annotationsByPath.value.get(path) : undefined) ?? null
 

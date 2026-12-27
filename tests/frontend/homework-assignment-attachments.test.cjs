@@ -24,13 +24,14 @@ function component(filename, props, overrides = {}) {
       useHomework: () => methods,
     }
     if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: methods.apiFetch }) }
+    if (/^@\/composables\/use(LeaveGuard|BackClose)$/.test(name)) return load(fs.readFileSync(path.join(frontend, `src${name.slice(1)}.ts`), 'utf8'))
     if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
     if (name.endsWith('/utils/url')) return { resolveImageUrl: value => value }
     if (name.endsWith('/utils/imageState')) return { vImageState: {} }
     if (name.endsWith('.vue')) return { default: { name, render: () => null } }
     throw new Error(`Unexpected import ${name}`)
   }
-  const context = vm.createContext({ URL, URLSearchParams, AbortController, FormData, console, Date })
+  const context = vm.createContext({ URL, URLSearchParams, AbortController, FormData, console, Date, window: { addEventListener() {}, removeEventListener() {} } })
   function load(source) {
     const exports = {}
     const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText

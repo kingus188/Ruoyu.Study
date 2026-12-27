@@ -38,6 +38,15 @@ The same synthetic-backend and physical-device limits apply. If only one engine
 is installed, set `HOMEWORK_GRADING_BROWSERS=chromium` or `webkit` and report the
 unrun engine explicitly; the default runs both.
 
+### Teacher homework review
+
+Run `node tests/frontend/teacher-homework-review.browser.cjs` after the Teacher build,
+with the external Playwright runtime on `NODE_PATH` when needed. Synthetic homework
+responses drive Chromium at 320, 390, 768 and 1280px through one teacher's review of
+several submissions: a rejected grade, leaving with a draft, a dropped connection, a
+changed homework, the next submission, a correction, a detail that cannot be read, the
+drawer's keyboard, someone else's review or edit in between, slow and lost answers, marks on a weak connection, the browser's Back, the edit form's messages, a teacher of several subjects and a board of several pages. Typing a grade also runs in WebKit. No live data is changed.
+
 ### Teacher dialog actions
 
 Run `node tests/frontend/teacher-task-actions.browser.cjs` after the Teacher build,

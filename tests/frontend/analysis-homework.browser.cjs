@@ -25,7 +25,8 @@ test('a teacher assigns one specific exercise and both portals download it with 
     attachments: [{ kind: 'link', url: 'https://portal.test' + path, displayName: '定位练习.pdf' },
       { kind: 'link', url: 'https://example.org/help', displayName: '阅读提示' }] }
   const posts = [], downloads = [], errors = []
-  let published = false
+  let published = false, signedOut = false
+  const reviews = []
   async function login(teacher) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, acceptDownloads: true })
     page.setDefaultTimeout(6000)
@@ -49,6 +50,13 @@ test('a teacher assigns one specific exercise and both portals download it with 
         posts.push(req.postDataJSON())
         published = true
         return json({ success: true, data: { homeworkId: homework } })
+      }
+      if (signedOut && p.startsWith('/api/')) return route.fulfill({ status: 401, json: { success: false } })
+      if (p === '/api/homework/' + homework + '/review') {
+        reviews.push(req.postDataJSON())
+        Object.assign(task, { status: 3 })
+        task.detail.reviewComments = req.postDataJSON().reviewComments
+        return json({ success: true })
       }
       if (p === '/api/homework/' + homework) return json({ success: true, data: task })
       if (p === '/api/homework') return json({ success: true, data: { items: [task], pageMeta: { page: 1, size: 20, totalCount: 1, totalPages: 1 } } })
@@ -101,6 +109,36 @@ test('a teacher assigns one specific exercise and both portals download it with 
   await teacher.getByRole('button', { name: '查看作答', exact: true }).click()
   await teacher.getByText('已找到原文', { exact: true }).first().waitFor()
   await download(teacher)
+  // This page takes the drawer away on every close, which is not an expired sign-in.
+  const expired = teacher.getByText(/登录已过期/)
+  const comment = teacher.getByLabel(/^评语/)
+  const close = teacher.getByRole('button', { name: '关闭作业详情', exact: true })
+  const open = teacher.getByRole('button', { name: '查看作答', exact: true })
+  await close.click()
+  await comment.waitFor({ state: 'detached' })
+  Object.assign(task, { status: 2, canReview: true })
+  task.detail.reviewComments = ''
+  await open.click()
+  await comment.fill('不要了')
+  await close.click()
+  await teacher.getByRole('button', { name: '放弃并关闭', exact: true }).click()
+  await comment.waitFor({ state: 'detached' })
+  assert.equal(await expired.count(), 0, 'giving up a comment is not an expired sign-in')
+  await open.click()
+  await comment.waitFor()
+  assert.equal(await comment.inputValue(), '', 'a comment that was given up stays away')
+  await comment.fill('先找依据，再选答案')
+  await teacher.getByRole('button', { name: '完成批阅', exact: true }).click()
+  await teacher.getByText('批阅完成', { exact: true }).first().waitFor()
+  assert.equal(await expired.count(), 0, 'a recorded review is not called unsent')
+  assert.equal(reviews.length, 1)
+  // A sign-in that really ran out says so.
+  await comment.waitFor({ state: 'detached' })
+  await open.click()
+  await comment.fill('写到一半')
+  signedOut = true
+  await teacher.getByRole('button', { name: '更新批阅', exact: true }).click()
+  await expired.first().waitFor()
   assert.equal(posts.length, 1)
   assert.deepEqual(downloads, [[false, true], [true, true]])
   assert.deepEqual(errors, [])

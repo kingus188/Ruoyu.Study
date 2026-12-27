@@ -36,18 +36,20 @@ const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unit
 function harness({ readMistakeCount } = {}) {
   const session = new Map()
   const storage = new Map(), cache = new Map(), requests = [], held = []
-  let holdExtras = false, manage = true, calendar = null, failList = false
+  let holdExtras = false, manage = true, calendar = null, failList = false, reply = null
   const scope = vue.effectScope()
   const context = vm.createContext({ Response, Headers, FormData, AbortController, DOMException, Error, URLSearchParams, URL, atob, btoa, console, Promise,
     // Only the list's short minimum-loading delay runs; longer timers (request timeouts) never fire.
-    setTimeout: (fn, ms = 0) => (ms <= 250 ? setImmediate(fn) : 0), clearTimeout: () => {},
+    setTimeout: (fn, ms = 0) => (ms <= 1000 ? setImmediate(fn) : 0), clearTimeout: () => {},
     setInterval: () => 0, clearInterval: () => {},
     window: { innerHeight: 844, location: { search: '', href: 'http://fixture/teacher/' }, addEventListener: () => {}, removeEventListener: () => {} },
     document: { addEventListener: () => {}, removeEventListener: () => {} }, navigator: {},
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
     sessionStorage: { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: k => session.delete(k) },
-    fetch: async url => {
+    fetch: async (url, options = {}) => {
       url = String(url); requests.push(url)
+      const special = await reply?.(url, options)
+      if (special) return special
       if (/\/api\/homework\?/.test(url)) {
         if (failList) return json({ success: false, message: 'fixture list failure' })
         const params = new URL(url, 'http://fixture').searchParams
@@ -113,14 +115,14 @@ function harness({ readMistakeCount } = {}) {
   const authModule = load(path.join(frontend, 'src/composables/useAuth.ts'))
   const auth = authModule.useAuth()
   authModule.useAuth = () => auth
-  function component(filename, props) {
+  function component(filename, props, emitted = []) {
     const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
     const script = compileScript(descriptor, { id: 'review-queue' })
     const template = compileTemplate({ source: descriptor.template.content, filename, id: 'review-queue', compilerOptions: { bindingMetadata: script.bindings } })
     assert.deepEqual(template.errors, [])
-    const ui = scope.run(() => load(filename + '.script', script.content).default.setup(props, { expose: () => {}, emit: () => {} }))
+    const ui = scope.run(() => load(filename + '.script', script.content).default.setup(props, { expose: () => {}, emit: name => { emitted.push(name) } }))
     const render = load(filename + '.render', template.code).render
-    return { ui, render: () => rendered(() => render({ $slots: {} }, [], props, vue.proxyRefs(ui), {}, {})) }
+    return { ui, emitted, render: () => rendered(() => render({ $slots: {} }, [], props, vue.proxyRefs(ui), {}, {})) }
   }
   return { auth, requests, stop: () => scope.stop(),
     book: () => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive({ category: 'mistake', embedded: true, viewMode: 'list' })),
@@ -129,7 +131,7 @@ function harness({ readMistakeCount } = {}) {
     board: () => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive({ category: 'homework', embedded: true, viewMode: 'list' })),
     homeworkCard: props => component(path.join(frontend, 'src/components/HomeworkCard.vue'), vue.reactive(props)),
     hold: () => { holdExtras = true }, held: () => held.length, failList: () => { failList = true },
-    setManage: value => { manage = value }, setCalendar: value => { calendar = value },
+    setManage: value => { manage = value }, reply: handler => { reply = handler }, setCalendar: value => { calendar = value },
     review: props => component(path.join(frontend, 'src/components/NormalHomeworkReviewModal.vue'), vue.reactive(props)),
     contextTags: props => component(path.join(frontend, 'src/components/HomeworkContextTags.vue'), vue.reactive(props)),
     calendar: props => component(path.join(frontend, 'src/components/StudentCheckInCalendar.vue'), vue.reactive(props)),
@@ -445,16 +447,16 @@ test('the review footer keeps the grade beside the submit button; pages and the 
     ui.gradeValue.value = 119.5
     dialog.render().classed('grade-step')[1].props.onClick()
     assert.equal(ui.gradeValue.value, 120, 'stepping stops at full marks')
-    assert.equal(dialog.render().classed('grade-step')[1].props.disabled, true)
+    assert.equal(dialog.render().classed('grade-step')[1].props['aria-disabled'], true)
     ui.gradeValue.value = 0.4
     dialog.render().classed('grade-step')[0].props.onClick()
     assert.equal(ui.gradeValue.value, 0, 'stepping stops at zero')
-    assert.equal(dialog.render().classed('grade-step')[0].props.disabled, true)
+    assert.equal(dialog.render().classed('grade-step')[0].props['aria-disabled'], true)
 
     ui.gradeValue.value = 130
     view = dialog.render()
     assert.equal(view.classed('is-invalid').length, 1, 'an out-of-range grade is flagged in the dock')
-    assert.match(textOf(view.classed('grade-dock-copy')[0]), /填 0–120，最多两位小数/)
+    assert.match(textOf(view.classed('grade-dock-copy')[0]), /请填 0–120/)
     assert.equal(view.classed('task-button')[0].props.disabled, true)
     dialog.render().classed('grade-step')[0].props.onClick()
     assert.equal(ui.gradeValue.value, 120, 'minus pulls an out-of-range grade back to full marks')
@@ -486,7 +488,9 @@ test('the review footer keeps the grade beside the submit button; pages and the 
 
     // Each page says what a tap does; annotated pages say so.
     assert.deepEqual(dialog.render().classed('thumb-action').map(textOf), ['批改', '批改', '批改'])
-    work.detail.annotations = [{ id: 'n', sourceImagePath: 'b.jpg', editToken: 't', documentJson: '{}', updatedAt: '2026-10-15T11:00:00Z' }]
+    work.detail.annotations = [{ id: 'n', sourceImagePath: 'b.jpg', editToken: 't', documentJson: '{"version":1,"marks":[]}', updatedAt: '2026-10-15T11:00:00Z' }]
+    assert.deepEqual(dialog.render().classed('thumb-action').map(textOf), ['批改', '批改', '批改'], 'a record whose marks were all undone is not an annotated picture')
+    work.detail.annotations = [{ ...work.detail.annotations[0], documentJson: '{"version":1,"marks":[{"id":"m","type":"check","x":0.2,"y":0.2,"width":0.01,"color":"#d00"}]}' }]
     view = dialog.render()
     assert.deepEqual(view.classed('thumb-action').map(textOf), ['批改', '已批注', '批改'])
     assert.equal(view.classed('is-annotated').length, 1)
@@ -501,10 +505,184 @@ test('the review footer keeps the grade beside the submit button; pages and the 
     const overlayAt = index => collect(preview.children.overlay({ index, scale: 2 }))
       .find(node => node?.type?.name?.endsWith('/HomeworkAnnotationOverlay.vue'))
     assert.equal(overlayAt(0), undefined)
-    assert.equal(overlayAt(1).props['document-json'], '{}')
+    assert.equal(overlayAt(1).props['document-json'], work.detail.annotations[0].documentJson)
     assert.equal(overlayAt(1).props.scale, 2)
     preview.props['onUpdate:index'](1)
-    assert.equal(viewer.render().named('/HomeworkPageNotes.vue')[0].props['document-json'], '{}')
+    assert.equal(viewer.render().named('/HomeworkPageNotes.vue')[0].props['document-json'], work.detail.annotations[0].documentJson)
+  } finally { h.stop() }
+})
+
+/** The write a review sends; everything else falls through to the fixture. */
+const onReview = handler => (url, options) => /\/api\/homework\/[^/]+\/review$/.test(url) ? handler(JSON.parse(options.body)) : undefined
+
+test('a homework that cannot be read says so and can be read again', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    h.reply(url => { if (/\/api\/homework\/[^/?]+$/.test(url)) throw new TypeError('fetch failed') })
+    const dialog = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚', title: 'Equations' }); await settle()
+    let view = dialog.render()
+    assert.equal(textOf(view.classed('dialog-title')[0]), 'Equations', 'the name is known from the list')
+    assert.match(textOf(view.classed('load-error')[0]), /暂时读不到这份作业.*重试$/)
+    assert.equal(view.classed('task-button').length, 0)
+    h.reply(null)
+    collect(view.classed('load-error')[0]).find(node => node?.type === 'button').props.onClick(); await settle()
+    view = dialog.render()
+    assert.equal(view.classed('load-error').length, 0)
+    assert.deepEqual(view.classed('task-button').map(textOf), ['完成批阅'])
+  } finally { h.stop() }
+})
+
+test('a review that does not reach the server keeps the grade and comment, and a changed homework is read again under them', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    const dialog = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚' }); await settle()
+    const { ui } = dialog, error = () => textOf(dialog.render().classed('submit-error')[0])
+    ui.gradeValue.value = 88; ui.reviewComments.value = 'Mind the signs.'
+    const kept = () => assert.deepEqual([ui.gradeValue.value, ui.reviewComments.value, ui.submitting.value], [88, 'Mind the signs.', false])
+
+    h.reply(onReview(() => { throw new TypeError('fetch failed') }))
+    await ui.submitReview(); kept()
+    assert.match(error(), /没连上服务器.*还在/)
+
+    h.reply(onReview(() => json({ success: false, errorCode: 'HOMEWORK_CONFLICT' })))
+    await ui.submitReview(); kept()
+    assert.match(error(), /刚刚有变动.*读取最新内容$/)
+    let sent = null
+    h.reply((url, options) => /\/api\/homework\/hw-submitted$/.test(url)
+      ? json({ success: true, data: { ...homework[1], assignmentVersion: 9, canReview: true, canManage: true, detail: { imagePaths: ['a.jpg'] } } })
+      : onReview(body => { sent = body; return json({ success: true }) })(url, options))
+    collect(dialog.render().classed('submit-error')[0]).find(node => node?.type === 'button').props.onClick(); await settle()
+    kept()
+    assert.equal(dialog.render().classed('submit-error').length, 0)
+    await ui.submitReview()
+    assert.equal(sent.expectedVersion, 9, 'the retry carries the version just read')
+    assert.deepEqual(dialog.emitted, ['reviewed', 'close'], 'nothing else waits, so the drawer closes')
+  } finally { h.stop() }
+})
+
+test('closing asks first when a grade or comment has not been submitted', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    const dialog = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚' }); await settle()
+    const confirm = () => dialog.render().named('/ConfirmDialog.vue')[0].props
+    dialog.ui.requestClose()
+    assert.deepEqual(dialog.emitted, ['close'], 'an untouched review closes at once')
+    dialog.emitted.length = 0
+    dialog.ui.reviewComments.value = 'Mind the signs.'
+    dialog.ui.requestClose()
+    assert.deepEqual(dialog.emitted, [])
+    assert.equal(confirm().visible, true)
+    assert.match(confirm().description, /^改过的评语还没提交/)
+    confirm().onCancel()
+    assert.equal(confirm().visible, false)
+    assert.equal(dialog.ui.reviewComments.value, 'Mind the signs.')
+    dialog.ui.gradeValue.value = 60
+    dialog.ui.requestClose()
+    assert.match(confirm().description, /^改过的得分和评语还没提交/)
+    confirm().onConfirm()
+    assert.deepEqual(dialog.emitted, ['close'])
+  } finally { h.stop() }
+})
+
+test('after a review the drawer says what was recorded and offers the next submission', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    const dialog = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚', next: { title: 'Decimals', remaining: 2 } }); await settle()
+    dialog.ui.gradeValue.value = 88; dialog.ui.reviewComments.value = 'Mind the signs.'
+    h.reply(onReview(() => json({ success: true })))
+    await dialog.ui.submitReview()
+    let view = dialog.render()
+    assert.deepEqual(dialog.emitted, ['reviewed'], 'the drawer stays')
+    assert.equal(textOf(view.classed('finished-grade')[0]), '得分 88 / 120 分')
+    assert.equal(textOf(view.classed('finished-comments')[0]), '评语：Mind the signs.')
+    assert.equal(textOf(view.classed('next-note')[0]), '还有 2 份待批阅 下一份：Decimals')
+    assert.deepEqual(view.classed('task-button').map(textOf), ['返回列表', '批下一份'])
+    view.classed('task-button')[1].props.onClick()
+    dialog.ui.requestClose(); await dialog.ui.submitReview()
+    assert.deepEqual(dialog.emitted, ['reviewed'], 'a second tap on 完成批阅 lands on the new panel and does nothing')
+    await settle()
+    view.classed('task-button')[1].props.onClick()
+    dialog.ui.requestClose()
+    assert.deepEqual(dialog.emitted, ['reviewed', 'next', 'close'], 'a submitted review is not a draft')
+    view.classed('finished-edit')[0].props.onClick(); await settle()
+    view = dialog.render()
+    assert.equal(view.classed('finished').length, 0)
+    assert.equal(view.classed('grade-dock').length, 1, 'the recorded review opens for a correction')
+  } finally { h.stop() }
+})
+
+test('full marks nobody chose are named on the button, and a changed scheme asks for the grade again', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    let maxScore = 100
+    h.reply(url => /\/api\/homework\/hw-submitted$/.test(url) ? json({ success: true, data: { ...homework[1], maxScore, canReview: true, canManage: true, detail: { imagePaths: ['a.jpg'] } } }) : undefined)
+    const dialog = h.review({ visible: true, homeworkId: 'hw-submitted' }); await settle()
+    const submit = () => dialog.render().classed('task-button').at(-1)
+    assert.equal(textOf(submit()), '按满分完成')
+    dialog.ui.gradeValue.value = 88
+    assert.equal(textOf(submit()), '完成批阅')
+    maxScore = 120
+    await dialog.ui.handleAssignmentSaved()
+    assert.equal(dialog.ui.gradeValue.value, null, 'neither 88 of 100 nor 120 of 120')
+    assert.equal(submit().props.disabled, true)
+    assert.match(textOf(dialog.render().classed('grade-dock-copy')[0]), /请打分/)
+  } finally { h.stop() }
+})
+
+test('an empty status tab never says the student has no homework', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    h.auth.setSelectedSubject(2); await settle()
+    h.reply(url => /\/api\/homework\?/.test(url) ? json({ success: true, data: { items: [homework[2]], statusCounts: { 3: 1 }, pageMeta: { totalCount: 1, totalPages: 1 } } }) : undefined)
+    const board = h.board(); await board.ui.loadRecords(); await settle()
+    const empty = () => board.render().named('/EmptyState.vue').map(node => node.props.title)
+    assert.deepEqual(empty(), [])
+    board.ui.homeworkFilter.value = 'submitted'; assert.deepEqual(empty(), ['都批完了'])
+    board.ui.homeworkFilter.value = 'ongoing'; assert.deepEqual(empty(), ['当前筛选下没有任务'])
+  } finally { h.stop() }
+})
+
+test('a board of several pages counts every page and asks the server for 待批阅 and 已批阅', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    h.auth.setSelectedSubject(2); await settle()
+    const all = Array.from({ length: 45 }, (_, i) => ({ id: `w${i}`, homeworkType: 'Normal', status: i < 5 || i > 41 ? 2 : i < 12 ? 1 : 3, subject: 2, title: `Work ${i}`, gradingType: 'Points', maxScore: 100, createdAt: '2026-10-15T08:00:00Z' }))
+    let left = all
+    h.reply(url => {
+      if (!/\/api\/homework\?/.test(url)) return
+      const q = new URL(url, 'http://fixture').searchParams, size = Number(q.get('size')), from = (Number(q.get('page')) - 1) * size
+      const rows = left.filter(item => !q.get('status') || String(item.status) === q.get('status'))
+      const statusCounts = left.reduce((counts, item) => ({ ...counts, [item.status]: (counts[item.status] ?? 0) + 1 }), {})
+      return json({ success: true, data: { items: rows.slice(from, from + size), statusCounts, pageMeta: { totalCount: rows.length, totalPages: Math.ceil(rows.length / size) } } })
+    })
+    const board = h.board(); await board.ui.loadRecords(); await settle()
+    let view = board.render()
+    assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部 45', '待批阅 8', '进行中 7', '已批阅 30'])
+    assert.equal(textOf(view.classed('board-summary')[0]), '8 份待批阅')
+    assert.deepEqual(view.classed('ip-group-title').map(textOf), ['待批阅 本页 5，共 8', '进行中 7', '已批阅 本页 8，共 30'])
+
+    view.classed('status-filter-btn')[1].props.onClick(); await settle()
+    view = board.render()
+    assert.deepEqual(view.named('/HomeworkCard.vue').map(card => card.props.item.id), ['w0', 'w1', 'w2', 'w3', 'w4', 'w42', 'w43', 'w44'], 'submissions of later pages are here too')
+    assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部 45', '待批阅 8', '进行中 7', '已批阅 30'])
+
+    // The next submission is the row after the open one, and the list is read again without its skeleton.
+    board.ui.openReview('w3', 'Work 3')
+    const next = () => board.render().named('/NormalHomeworkReviewModal.vue')[0].props.next
+    assert.deepEqual({ ...next() }, { id: 'w4', title: 'Work 4', remaining: 7 })
+    left = all.map(item => item.id === 'w3' ? { ...item, status: 3 } : item)
+    board.ui.handleHomeworkReviewed()
+    assert.equal(board.ui.isLoading.value, false)
+    await settle()
+    assert.deepEqual({ ...next() }, { id: 'w4', title: 'Work 4', remaining: 7 }, 'reloading the list does not change what comes next')
+    assert.equal(textOf(board.render().classed('status-filter-btn')[1]), '待批阅 7')
   } finally { h.stop() }
 })
 
@@ -664,7 +842,7 @@ test('a failed list read shows the retry line without the empty state', async ()
       await kept.ui.loadRecords(); await settle()
       kept.ui.homeworkFilter.value = 'submitted'; await settle()
       const staleView = kept.render()
-      assert.match(staleView.text, /列表暂不可用，请重试/)
+      assert.match(staleView.text, /列表没有刷新，请重试/, 'rows that stay are not called unavailable')
       assert.equal(staleView.named('/HomeworkCard.vue').length, 0, 'the kept page has no submitted task')
       assert.deepEqual(staleView.named('/EmptyState.vue').map(node => node.props.title), ['当前筛选下没有任务'], 'a kept page still explains an empty filter')
     } finally { stale.stop() }

@@ -1,7 +1,7 @@
 <template>
   <!-- One row of the board. 催一下 sits beside the row button, not inside it: a button cannot contain another button. -->
   <div class="homework-card-shell" :class="{ 'has-nudge': !!nudge }">
-  <button type="button" class="homework-card" :class="[`kind-${cardKind}`, { 'is-late': overdue }]" @click="emit('click', item)">
+  <button type="button" class="homework-card" :data-homework-id="item.id" :class="[`kind-${cardKind}`, { 'is-late': overdue }]" @click="emit('click', item)">
     <span class="hw-mark" aria-hidden="true">
       <CalendarIcon v-if="kind === 'checkin'" />
       <ReviewIcon v-else-if="status === 2" />
@@ -32,6 +32,7 @@
         <span v-if="status === 1 && !overdue" class="hw-pill ip-tag" data-tone="yellow">待学生提交</span>
         <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone">{{ deadlineText }}</span>
         <span v-if="overdue" class="hw-pill ip-tag" data-tone="red">已过截止</span>
+        <span v-if="status === 2 && detail?.annotations?.some(item => hasAnnotationMarks(item.documentJson))" class="hw-pill ip-tag" data-tone="blue">已开始批改</span>
         <span class="hw-meta-tail">
           <span v-if="!scoreText" class="hw-meta-item hw-grading">{{ gradingText }}</span>
           <span class="hw-meta-item hw-time">{{ headTime }}</span>
@@ -60,7 +61,7 @@
         </span>
         <span v-if="status > 1" class="hw-submission">
           <!-- What was handed in, then when: the submission or review time sits on its own line, like the review date. -->
-          <span class="meta"><PhotoIcon />{{ submissionText }}</span>
+          <span class="meta"><NoteIcon v-if="textOnly" /><PhotoIcon v-else />{{ submissionText }}</span>
           <span v-if="reviewedText" class="hw-score-note">{{ reviewedText }}</span>
           <span v-else-if="submittedText" class="hw-score-note meta-time">{{ submittedText }}</span>
         </span>
@@ -74,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasAnnotationMarks } from '@shared/utils/homeworkAnnotation'
 import { computed, h } from 'vue'
 import type { RecordItem } from '@/types'
 import type { HomeworkListItem, StudentProgress } from '@/composables/useHomework'
@@ -156,9 +158,11 @@ const scoreText = computed(() => {
 const scoreUnit = computed(() => gradingType.value === 'Percentage' ? '正确率' : `/ ${maxScore.value} 分`)
 const reviewedText = computed(() => props.detail?.reviewedAt ? `${dayLabel(new Date(props.detail.reviewedAt))} 批阅` : '')
 
+/** Known only once the detail is read: a hand-in of words alone, without pictures. */
+const textOnly = computed(() => !!props.detail && !props.detail.imagePaths?.length && !!(props.detail.submissionComments || props.detail.comments))
 const submissionText = computed(() => {
   const count = new Set(props.detail?.imagePaths ?? []).size
-  return count > 0 ? `已提交 ${count} 张图片` : '已提交'
+  return count > 0 ? `已提交 ${count} 张图片` : textOnly.value ? '已提交文字' : '已提交'
 })
 const submittedText = computed(() => {
   const at = status.value > 1 ? props.detail?.submittedAt : undefined
@@ -404,7 +408,7 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   }
   .hw-mark { width: 40px; height: 40px; border-radius: 11px; margin-top: 1px; }
   /* A long title takes a second line on a phone, where one line would hide what the work is. */
-  .hw-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
+  .hw-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
   .hw-meta { margin-left: -12px; font-size: 11.5px; }
   .hw-meta > *,
   .hw-meta-tail > * { margin-left: 12px; }
@@ -414,7 +418,10 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   .hw-trail { justify-content: flex-start; gap: 12px; min-height: 28px; }
   .hw-trail > .hw-link { margin-left: auto; }
   /* Under the title there is width to spare, so the submission facts run on one line. */
-  .hw-submission { flex-direction: row; align-items: center; gap: 0; min-width: 0; overflow: hidden; }
+  .hw-submission { flex-flow: row wrap; flex: 1 1 0; align-items: center; gap: 0; min-width: 0; height: 20px; overflow: hidden; }
+  /* A fact that does not fit whole wraps below this and is left out, never cut in the middle of a date. */
+  .hw-submission::before { content: ""; width: 0; height: 20px; }
+  .hw-submission > * { line-height: 20px; }
   .hw-submission > .hw-score-note::before { content: "·"; margin: 0 5px 0 4px; }
   .hw-link { flex: none; }
   .hw-checkin { flex: 1; align-items: stretch; }
