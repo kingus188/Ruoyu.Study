@@ -64,6 +64,38 @@ a new physical connection in recovery tests. Verify that idle sessions return to
 the intended floor before the next burst. Restore the previous pair or remove
 both private overrides to roll back.
 
+## Check SeaweedFS process budgets
+
+The [single-node launcher](../script/env-script/02-seaweedfs/start.sh) keeps its
+512 MiB Docker limit. Both runtime settings are optional and unset by default.
+The launcher checks them before touching the running container.
+
+| Launcher variable | Effect | Accepted values |
+|---|---|---|
+| `SEAWEEDFS_GO_MEMORY_MIB` | Passes a soft Go runtime memory limit as `GOMEMLIMIT` in MiB | Integer from 1 to 511 |
+| `SEAWEEDFS_GO_MAX_PROCS` | Passes `GOMAXPROCS` to limit simultaneous Go execution | Integer from 1 to 9999 |
+
+These ranges describe input validation. Extremely small memory budgets can cause
+excessive garbage collection. A runtime limit does not cap RSS, mappings, page cache
+or every allocation charged to a container. Leave headroom for those costs. A Go
+parallelism setting does not reserve a CPU. Match it to the available CPU budget
+and check the effective behavior of the deployed image. See the
+[Go memory limit guide](https://go.dev/doc/gc-guide#Memory_limit).
+
+For a single-CPU test, compare defaults with a 320 MiB runtime limit, then repeat
+with parallelism 1. Hold the dataset, concurrency, storage backend and server CPU
+quota constant. Include random reads, concurrent replacements of one question,
+new question uploads, deletion and a complete idle period. Verify file contents
+after each burst. Compare container memory.current, memory.events, CPU throttling,
+storage writes, queue waits, CRUD P95/P99 and timeouts. A reduction in private bytes
+alone does not establish a safe setting. Restore the prior variables and recreate
+the container through the normal deployment procedure if errors, CPU pressure or
+tail latency increase. No file conversion is involved.
+
+Run `bash script/ops/test_seaweed_runtime.sh` for offline argument validation.
+This test uses a temporary copy and a stubbed Docker command. It does not
+start or replace a server.
+
 ## Reclaim deleted volume data
 
 Use this procedure only with the single local SeaweedFS 4.21 server in
