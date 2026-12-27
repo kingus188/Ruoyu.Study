@@ -48,6 +48,7 @@ internal sealed class ProviderContract
             if (!Regex.IsMatch(tool.Name, @"\A[a-z][a-z0-9_]{0,62}\z") ||
                 tool.Permission != (legacy ? tool.Name : Key + "_" + tool.Name) ||
                 (!legacy && EmendaTools.Names.Contains(tool.Permission)) ||
+                SkillDirectory.Fallback.Any(t => t.Name == tool.Permission) ||
                 tool.Version != 1 || tool.Effect is not ("read" or "write") ||
                 (legacy && tool.Effect != "read") ||
                 tool.MaxRequestBytes is < 1 or > 65536 || tool.TimeoutSeconds is < 1 or > 45 ||

@@ -33,15 +33,19 @@ public sealed class ProviderContractTests
         Assert.Equal("get_mistake", other.Value.Tool.Name);
     }
 
-    [Fact]
-    public void RejectShadowingEvenWhenEmendaIsOffline()
+    [Theory]
+    [InlineData("get", "mistake")]
+    [InlineData("get", "skill")]
+    [InlineData("list", "skills")]
+    [InlineData("get", "skill_reference")]
+    public void RejectShadowingEvenWhenEmendaIsOffline(string key, string name)
     {
         var shadow = JsonNode.Parse(Policy("sample"))!;
-        shadow["provider"] = "get";
+        shadow["provider"] = key;
         var tool = shadow["operations"]![0]!;
-        tool["name"] = "mistake";
-        tool["permission"] = "get_mistake";
-        Assert.Throws<InvalidDataException>(() => new ProviderContract("get", Endpoint, "Other:Key", shadow.ToJsonString()));
+        tool["name"] = name;
+        tool["permission"] = $"{key}_{name}";
+        Assert.Throws<InvalidDataException>(() => new ProviderContract(key, Endpoint, "Other:Key", shadow.ToJsonString()));
     }
 
     [Fact]
