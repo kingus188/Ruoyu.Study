@@ -4,6 +4,8 @@ Send a trusted agent the public HTTPS URL at /mcp/setup.html and ask it to insta
 
 For WorkBuddy, verify /mcp/install.py against the SHA-256 on the setup page, then run it with Python 3.9+ using the trusted HTTPS origin. Update the published hash whenever the script changes. The script stores a permanent plaintext bearer in the private user profile ~/.workbuddy/mcp.json, preserves other servers, checks for concurrent edits and verifies tool discovery. Reload WorkBuddy and confirm the tools are visible in a fresh session. Other clients use their native credential stores.
 
+Git checks out `public/mcp/install.py` with LF endings. The User Portal Vite build also normalizes CRLF in the output copy and fails if the resulting bytes do not match the SHA-256 published in `mcp/setup.html`. Review intentional script changes before updating the published hash. Run `node --test tests/frontend/mcp-installer-build.test.cjs` from the repository root and `npm run build` from the User Portal frontend. Verify the downloaded script against the served page without an installer override before promotion.
+
 Filter Portal API logs by Ruoyu MCP for device, approve, token, initialize, tools/list and transport events. Only the allowlisted stage, HTTP status and presence of Origin are recorded. A transport status indicates HTTP delivery. The installer also checks JSON-RPC results.
 
 Configure one native Streamable HTTP server named **ruoyu** at `https://<user-portal-host>/mcp`. Sign in to the student portal, open **我的 → 智能助手授权 · MCP** and open the setup link and send its prompt to a trusted agent. Enter only a code from a pairing you initiated. Choose one linked student and the tools to allow. Revoke an approval from the same panel, including before redemption.
