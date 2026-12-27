@@ -17,6 +17,7 @@ public sealed class EmendaServiceOptions
         && value == value.Trim() && !value.Any(char.IsControl);
 
     public bool TaskReanalysisEnabled { get; set; }
+    public bool ExamExportsEnabled { get; set; }
 
     internal void Validate()
     {

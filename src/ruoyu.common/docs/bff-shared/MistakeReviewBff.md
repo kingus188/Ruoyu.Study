@@ -111,3 +111,16 @@ Both portals use `/api/students/{student:guid}/exams/{id:guid}`. Every request c
 | `/report/publish` | POST | Teacher. Send expectedRevision, nullable expectedPublished, fingerprint and requestKey from the explicit publish operation. Returns revision, publishedAt and fingerprint. |
 
 Responses have a success flag and data. Preserve local text on 409, use currentRevision when supplied and reload before retrying with new content. Use the identical body and key to retry a lost response. A 422 may carry line and column. Stop on 403 or 404 and clear inaccessible content. Malformed responses produce 502. Unavailable or incompatible report providers produce 503. A missing or mismatched exam filter produces 503 with `EXAM_FILTER_UNSUPPORTED`. Never fall back to subject-wide results. See the [transport requirements](MistakeBff.HttpClients.md#exam-reports).
+
+## Private PDF downloads
+
+Set `EmendaService:ExamExportsEnabled` on each BFF after validating Emenda migration 49 and its [job service](https://github.com/philfanzhou/Emenda/blob/main/docs/Integration/ExamAnalysisProvider.md#private-pdf-jobs). Default off. Append these paths to the individual exam route.
+
+| Suffix | Method | Data |
+| --- | --- | --- |
+| /exports/options | GET | Published and permitted draft revisions, compilation eligibility and omissions |
+| /exports | POST | Send mode, exact revision or null for compilation and requestKey. Returns jobId, mode and revision |
+| /exports/{jobId} | GET or DELETE | Read progress, length, digest and failure status or cancel |
+| /exports/{jobId}/file | GET | Private application/pdf after repeat authorization |
+
+The BFF derives a signed private binding from account and session claims. Family requests cannot select draft mode. The teacher BFF rechecks the paper subject and assignment before returning bytes. Both recheck learner access. The service limits a complete file to 128 MiB. Preserve request keys across network retries. For a terminal failed job use a new key only after checking the failure. The preview projection also returns optional ready and issues with code, severity and location. Pending item identities remain private.

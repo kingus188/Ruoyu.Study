@@ -71,9 +71,10 @@
       <div id="paper-panel" :role="selected.subject ? 'tabpanel' : undefined" :aria-labelledby="selected.subject ? 'paper-tab-' + section : undefined">
       <div v-show="section === 0" class="detail-body" :class="{ split: !!$slots.side }">
         <ExamGallery ref="gallery" v-model:index="paperIndex" :exam="selected" :key="selected.id + ':' + selected.subject"
+          :teacher="!!teacherSubjects" :blocked="busy || scoreEditor?.editing || reportPane?.dirty || reportPane?.writing"
           :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" annotations>
           <template v-if="teacherSubjects && selected.scoreToken" #actions>
-            <TeacherExamScore :key="selected.id" :exam="selected"
+            <TeacherExamScore ref="scoreEditor" :key="selected.id" :exam="selected"
               :path="base + '/' + selected.id" :fetcher="fetchPaper" @saved="applyScores" />
           </template>
           <template v-if="$slots.editor" #editor="editor"><slot name="editor" v-bind="editor" /></template>
@@ -114,6 +115,7 @@ const props = defineProps<{
 const selected = defineModel<Exam | null>({ default: null })
 const ExamReport = defineAsyncComponent(() => import('./ExamReport.vue'))
 const reportPane = ref<InstanceType<typeof ExamReport>>()
+const scoreEditor = ref<InstanceType<typeof TeacherExamScore>>()
 const discard = ref(false)
 const gallery = ref<InstanceType<typeof ExamGallery>>()
 const paperIndex = ref(0)

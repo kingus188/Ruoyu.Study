@@ -19,6 +19,44 @@ public sealed class EmendaHttpClientTests
     private const string Canary = "private-body-token-url-student-canary";
 
     [Fact]
+    public async Task ExportSignsBoundPathAndRejectsWrongMimeAndFamilyDrafts()
+    {
+        using var fixture = new EmendaSigningFixture();
+        using var signer = new EmendaStudentAssertionSigner(fixture.Options);
+        var transfer = new ExamExportCall(Guid.NewGuid(), ExamExportAction.File, Guid.NewGuid());
+        var call = new ExamReportCall(Guid.NewGuid(), Guid.NewGuid(), 4, null, ExamReportAction.Export, Export: transfer);
+        var path = $"/api/exam-reports/{call.Student}/{call.Exam}/4/exports/{transfer.Binding}/{transfer.Job}/file";
+        bool wrong = false;
+        using var http = new HttpClient(new Handler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/options"))
+                return new HttpResponseMessage(HttpStatusCode.Forbidden);
+            Assert.EndsWith(path, request.RequestUri!.PathAndQuery);
+            fixture.Verify(request.Headers.GetValues("X-Emenda-Student-Assertion").Single(), call.Student.ToString(),
+                "exam-report:GET:family", path);
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent("%PDF-1.7\n%%EOF"u8.ToArray()) };
+            response.Headers.Add("X-Emenda-Report-Version", "1");
+            response.Content.Headers.ContentType = new(wrong ? "text/html" : "application/pdf");
+            return response;
+        }));
+        var client = new EmendaHttpClient(http, fixture.Options, signer);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call, default));
+        fixture.Options.ExamExportsEnabled = true;
+        var disabled = await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call with
+        {
+            Export = new(transfer.Binding, ExamExportAction.Options)
+        }, default));
+        Assert.Equal(503, disabled.StatusCode);
+        Assert.Equal("application/pdf", (await client.ReportAsync(call, default)).ContentType);
+        wrong = true;
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call, default));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call with
+        {
+            Export = new(transfer.Binding, ExamExportAction.Start, Input: new("draft", 1, Guid.NewGuid()))
+        }, default));
+    }
+
+    [Fact]
     public async Task PublishedReportSignsExactReadAndProjectsOnlyStudentContent()
     {
         using var fixture = new EmendaSigningFixture();

@@ -1,5 +1,5 @@
 <template>
-  <ExamBrowser v-show="!editing" ref="browser" v-model="selected" :student-id="studentId" :fetcher="fetcher" :busy="busy">
+  <ExamBrowser v-show="!editing" ref="browser" v-model="selected" :student-id="studentId" :fetcher="fetcher" :busy="busy || editing">
     <template #upload>
       <WorksheetPhotoUpload ref="uploader" exam v-model:draft="photos" :files="photos" :busy="busy" :percent="upload.percent" :page-progress="upload"
         :duplicates="draft.matches" @confirm-reuse="draft.confirm()" @open-existing="openById"

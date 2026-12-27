@@ -26,7 +26,10 @@ internal static class ExamReportProjection
     private sealed record Point(double X, double Y);
     private sealed record Correction(Guid Id, string Question, string? Answer, string? Explanation);
     private sealed record Published(Entry Publication, Document Document, Sources Sources, string Profile);
-    private sealed record Preview(int Revision, int? Published, string Fingerprint, Document Document, Sources Sources, string Profile);
+    private sealed record Location(string Field, int? Line, int? Column, int? Page);
+    private sealed record Finding(string Code, string Severity, Location Location);
+    private sealed record Preview(int Revision, int? Published, string Fingerprint, Document Document, Sources Sources,
+        string Profile, bool? Ready, Finding[]? Issues);
 
     internal static EmendaCollectionResponse Read(ExamReportCall call, int status, byte[] bytes)
     {
@@ -35,7 +38,7 @@ internal static class ExamReportProjection
         if (root.ValueKind != JsonValueKind.Object) throw new JsonException();
         if (status != 200)
         {
-            if (status is not (400 or 404 or 409 or 413 or 422)) throw new JsonException();
+            if (status is not (400 or 404 or 409 or 410 or 413 or 422 or 429)) throw new JsonException();
             var error = root.Deserialize<Error>(Wire) ?? throw new JsonException();
             if (error.ErrorCode is not { Length: > 0 and <= 80 } ||
                 error.ErrorCode.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_')) throw new JsonException();
@@ -53,6 +56,7 @@ internal static class ExamReportProjection
 
         object safe = call.Action switch
         {
+            ExamReportAction.Export => ExamExportCall.Project(call.Export!, call.Teacher.HasValue, data, Wire),
             ExamReportAction.History when Read<Entry[]>() is var entries &&
                 entries.All(e => e is { Revision: > 0 } && e.PublishedAt != default) &&
                 entries.Zip(entries.Skip(1)).All(pair => pair.First.Revision > pair.Second.Revision) => entries,

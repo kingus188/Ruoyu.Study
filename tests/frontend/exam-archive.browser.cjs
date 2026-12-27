@@ -37,6 +37,7 @@ async function run() {
         return ok({ items: exam && (!url.searchParams.has('subject') || url.searchParams.get('subject') === String(exam.subject)) ? [exam] : [], subjects: [2,3], hasMore: false })
       }
       if (parts[1] === 'annotations') return ok({ positions: [1] })
+      if (parts[1] === 'exports') return route.fulfill({ status: 503 })
       if (parts[3] === 'annotation') {
         assert.equal(req.method(), 'GET')
         if (failExport && parts[2] === '2') return route.fulfill({ status: 503 })
@@ -116,12 +117,13 @@ async function run() {
     failExport = true
     let downloads = 0
     page.on('download', () => downloads++)
-    await button('导出带批注 PDF').click()
+    await button('导出 PDF').click()
+    await button('标准批注版').click()
     await page.getByText(/第 2 页导出失败/).waitFor()
     assert.equal(downloads, 0)
     failExport = false
     const downloading = page.waitForEvent('download')
-    await button('导出带批注 PDF').click()
+    await button('标准批注版').click()
     const download = await downloading
     assert.match(download.suggestedFilename(), /带批注[.]pdf$/)
     const pdf = require('node:fs').readFileSync(await download.path()).toString('latin1')
