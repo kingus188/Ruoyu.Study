@@ -240,10 +240,13 @@ public sealed class McpGatewayTests
         upstream.Fail = true;
         Assert.True((await Call(part)).IsError);
         upstream.Fail = false;
+        upstream.AfterCall = () => current = 3;
+        Assert.True((await Call(part)).IsError);
+        current = 2;
         upstream.AfterCall = () => subjects = [];
         Assert.True((await Call(part)).IsError);
         Assert.Empty(await client.ListToolsAsync());
-        Assert.Equal(3, upstream.Delegations.Count);
+        Assert.Equal(4, upstream.Delegations.Count);
         Assert.Equal(HttpStatusCode.NoContent, (await human.DeleteAsync($"/api/mcp/grants/{grant}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { })).StatusCode);
     }

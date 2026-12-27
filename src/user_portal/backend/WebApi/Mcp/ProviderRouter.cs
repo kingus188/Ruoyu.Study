@@ -142,7 +142,8 @@ internal sealed class ProviderRouter
             var result = await slot.Provider.CallAsync(access, route.Tool, args, budget.Token);
             budget.Token.ThrowIfCancellationRequested();
             if (!await access.StillGrantedAsync(ct) || access.ExamSubject is int authorized &&
-                !await access.RecheckExamAsync!(authorized, budget.Token)) return Failure("Tool access denied.");
+                await ExamOperations.ResolveAsync(access, route.Tool.Name, args, budget.Token) != authorized)
+                return Failure("Tool access denied.");
             outcome = result.IsError == true ? "failed" : "ok";
             return result.IsError == true ? Failure("Provider rejected the request.") : result;
         }
@@ -181,7 +182,7 @@ internal sealed class ProviderRouter
             if (value.ValueKind == JsonValueKind.String && HasType("string"))
             {
                 if (field.TryGetProperty("format", out var format) && format.ValueEquals("uuid") &&
-                    value.TryGetGuid(out var id) && id != Guid.Empty) continue;
+                    value.TryGetGuid(out var id) && (id != Guid.Empty || ExamOperations.Find(operation.Permission) == null)) continue;
                 if (key == "payload" && ExamOperations.Find(operation.Permission) != null &&
                     field.TryGetProperty("maxLength", out var limit) && value.GetString()!.Length <= limit.GetInt32()) continue;
                 return false;
