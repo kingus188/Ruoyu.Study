@@ -42,7 +42,7 @@ def plan(config):
     totals = Counter()
     result = {}
     for name, item in services.items():
-        require(isinstance(item, dict) and set(item) == {
+        require(isinstance(item, dict) and set(item) - {"idle"} == {
             "role", "replicas", "surge", "pools", "minimum", "maximum", "pooling"
         }, f"{name} has missing or unknown fields")
         role = item["role"]
@@ -58,6 +58,19 @@ def plan(config):
                     if name in PRIVATE else
                     {"merge_into": CONNECTIONS[name],
                      "options": f"Pooling=true;Maximum Pool Size={high};Minimum Pool Size={low};Application Name={name}"})
+        if "idle" in item:
+            policy = item["idle"]
+            require(isinstance(policy, dict) and set(policy) == {"lifetime_seconds", "prune_seconds"},
+                    f"{name} needs both idle settings")
+            lifetime = number(policy["lifetime_seconds"], 1)
+            prune = number(policy["prune_seconds"], 1)
+            require(prune <= lifetime, f"{name} idle lifetime is below the pruning interval")
+            if name in PRIVATE:
+                settings["Database__Pool__IdleLifetimeSeconds"] = lifetime
+                settings["Database__Pool__PruningIntervalSeconds"] = prune
+            else:
+                settings["options"] += (f";Connection Idle Lifetime={lifetime}"
+                                        f";Connection Pruning Interval={prune}")
         result[name] = dict(normal=copies * high, rollout=peak * high, settings=settings)
     require(set(roles) == set(totals), "Unused role budget")
     for role, count in totals.items():
