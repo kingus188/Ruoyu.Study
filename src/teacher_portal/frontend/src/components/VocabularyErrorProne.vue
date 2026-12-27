@@ -16,7 +16,7 @@
     <template v-if="snapshot">
       <p v-if="snapshot.historyInsufficient" class="history-warning" role="note">全局历史数据不足：缺失记录可能漏掉其他易错词。</p>
       <details class="basis">
-        <summary class="ip-disclosure">判定依据与数据覆盖</summary>
+        <summary class="ip-disclosure" tabindex="0">判定依据与数据覆盖</summary>
         <dl class="basis-body">
           <div><dt>观察窗口</dt><dd>{{ momentLabel(snapshot.windowStart) }} 至 {{ momentLabel(snapshot.windowEnd) }}</dd></div>
           <div><dt>入选条件</dt><dd>近 {{ snapshot.thresholds.windowDays }} 天，至少 {{ snapshot.thresholds.minimumAttempts }} 次作答且错误率 ≥ {{ percent(snapshot.thresholds.errorRateThreshold) }}，或已记录真实遗忘 ≥ {{ snapshot.thresholds.minimumForgetCount }} 次。</dd></div>
@@ -48,7 +48,7 @@
             <div v-for="direction in directionsOf(item)" :key="direction.label" class="direction" :class="tone(direction.value.correctRate)"><span>{{ direction.label }}</span><b>{{ direction.value.correctRate === null ? '—' : percent(direction.value.correctRate) }}</b><div class="rate-track" :aria-label="`${direction.label}正确率 ${percent(direction.value.correctRate)}`"><span v-if="direction.value.correctRate !== null" :style="{ width: `${direction.value.correctRate * 100}%` }"></span></div></div>
           </div>
           <details class="more">
-            <summary class="ip-disclosure">详细记录</summary>
+            <summary class="ip-disclosure" tabindex="0">详细记录</summary>
             <div class="more-body">
               <div class="more-group">
                 <p class="more-title">作答</p>
@@ -91,8 +91,8 @@ import { momentLabel } from '@shared/utils/dateTime'
 import { useVocabularyErrorProne } from '@/composables/useVocabularyErrorProne'
 import type { VocabularyErrorProneItem } from '@/types/vocabularyErrorProne'
 const props = defineProps<{ studentId?: string }>()
-const { snapshot, error, loading, load } = useVocabularyErrorProne(() => props.studentId)
-const emit = defineEmits<{ total: [total: number] }>()
+const emit = defineEmits<{ total: [total: number]; denied: [] }>()
+const { snapshot, error, loading, load } = useVocabularyErrorProne(() => props.studentId, () => emit('denied'))
 watch(snapshot, value => { if (value) emit('total', value.total) })
 const head = ref<HTMLElement | null>(null)
 const pageCount = computed(() => {

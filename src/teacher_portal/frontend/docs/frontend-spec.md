@@ -368,7 +368,7 @@ The Daily roster opens a drawer titled with the selected student’s name. 学�
 
 已移除：日常学生抽屉不再提供学习概览，概览组件、`useVocabularyOverview`/`useVocabularyPlanStats`/`useVocabularyPlanCatalog` 与 BFF 的概览、单学生计划统计接口均已删除。已掌握、待复习、易错词数与范围进度显示在[全班看板](../../docs/modules/DailyRoster.md)的名单上，打卡月历在名单卡片内展开。
 
-The three learning numbers on a roster card open the drawer's 学习情况 tab (`VocabularyLearningStatus`) at that list. It has three pinned sub-tabs: 已掌握 and 待复习 use `VocabularyWordList` with `useVocabularyWords` (search, rows that expand to per-meaning facts, 30 rows per 加载更多), and 易错词 uses `VocabularyErrorProne` with the drawer's student. Phone-first rules (44px targets, 16px search text, no horizontal scroll) and the contract are in [teacher word lists](../../docs/modules/Vocabulary/TeacherVocabularyWords.md).
+The three learning counts on a roster card open the matching list under 学习情况 (`VocabularyLearningStatus`). Both tab rows support arrow keys, Home and End. The pinned category tabs preserve each list's search and reading position. 已掌握 and 待复习 use `VocabularyWordList` with `useVocabularyWords`. Search replaces stale matches immediately. A failed append keeps the loaded rows and retry control together. 易错词 uses `VocabularyErrorProne` with the drawer's student. See [teacher word lists](../../docs/modules/Vocabulary/TeacherVocabularyWords.md) for keyboard behavior, 44px tap targets, 16px search text and the data contract.
 
 ### 4.5 学生易错词
 

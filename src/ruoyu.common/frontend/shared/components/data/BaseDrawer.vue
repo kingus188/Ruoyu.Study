@@ -131,8 +131,10 @@ const trapTab = (e: KeyboardEvent) => {
   if (layer && !layer.contains(drawer) && !drawer.contains(layer)) return
   if (Array.from(document.querySelectorAll('.drawer-overlay')).pop()?.contains(drawer) === false) return
   const controls = Array.from(drawer.querySelectorAll<HTMLElement>(
-    'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]'
-  )).filter(el => el.tabIndex >= 0 && el.getClientRects().length)
+    'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], details > summary:first-of-type, [tabindex="0"]'
+  )).filter(el => el.tabIndex >= 0 && el.getClientRects().length
+    // Chromium can report layout boxes for controls inside a collapsed disclosure.
+    && !el.closest('details:not([open]) > :not(summary)'))
   // Inside the drawer the browser moves on by itself, also from a menu item outside the tab order; only the ends wrap.
   const active = document.activeElement
   const ahead = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING

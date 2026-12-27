@@ -42,7 +42,12 @@ async function render(state, view) {
   const filename = path.join(root, 'src/teacher_portal/frontend/src/components/VocabularyWordList.vue')
   const descriptor = compiler.parse(fs.readFileSync(filename, 'utf8')).descriptor
   const script = compiler.compileScript(descriptor, { id: 'words', inlineTemplate: true })
-  const module = load(script.content, name => name === 'vue' ? vue : name.endsWith('/EmptyState.vue') ? emptyStateModule(vue) : { useVocabularyWords: () => state, WORD_SEARCH_MAX: 50 })
+  const module = load(script.content, name => {
+    if (name === 'vue') return vue
+    if (name.endsWith('/EmptyState.vue')) return emptyStateModule(vue)
+    if (name.endsWith('/useMediaQuery')) return { useMediaQuery: () => vue.ref(false) }
+    return { useVocabularyWords: () => state, WORD_SEARCH_MAX: 50 }
+  })
   return renderToString(vue.createSSRApp(module.default, { view, studentId: 'student-a' }))
 }
 
@@ -53,7 +58,8 @@ test('first page requests the chosen view with an abort signal and renders every
   assert.ok(h.requests[0].options.signal instanceof AbortSignal)
   assert.equal(h.state.items.value.length, 30); assert.equal(h.state.total.value, 45); assert.equal(h.state.hasMore.value, true)
   const html = await render(h.state, 'mastered')
-  for (const text of ['共 45 个词', 'Word0', 'n. 灯', 'adj. 轻的', '学习中', '复习 6 次', '已显示 30 / 45', '加载更多', '首次学习', '遗忘次数']) assert.ok(html.includes(text), text)
+  for (const text of ['共 45 个词', 'Word0', 'n. 灯', 'adj. 轻的', '学习中', '2 个词义', '复习次数</dt><dd>6 次', '已显示 30 / 45', '加载更多', '首次学习', '遗忘次数']) assert.ok(html.includes(text), text)
+  assert.doesNotMatch(html, /复习 6 次<\/b>/, 'a single meaning does not represent the entire word')
   h.dispose()
 })
 
@@ -144,17 +150,122 @@ test('non-English teachers never request word lists', async () => {
   assert.equal(h.requests.length, 0); h.dispose()
 })
 
-test('load more and retry keep the search the shown rows came from', async () => {
+test('duplicate submits during a search do not restart it and clearing invalidates its response', async () => {
+  const pending = Promise.withResolvers()
+  const h = harness(url => url.includes('&q=') ? pending.promise : response(page(url)))
+  await flush()
+  h.state.query.value = 'w4'
+  await flush()
+  h.state.reload()
+  h.state.reload()
+  await flush()
+  assert.equal(h.requests.length, 2)
+  assert.equal(h.state.loading.value, true)
+  h.state.query.value = ''
+  await flush()
+  assert.ok(h.requests[1].options.signal.aborted)
+  pending.resolve(response(page(h.requests[1].url)))
+  await flush()
+  assert.equal(h.state.total.value, 45)
+  assert.equal(h.state.appliedQuery.value, null)
+  h.dispose()
+})
+
+test('a forbidden append with no JSON clears the old rows and retries from the first page', async () => {
+  const h = harness(url => url.includes('page=2') ? new Response('', { status: 403 }) : response(page(url)))
+  await flush()
+  await h.state.loadMore()
+  assert.equal(h.state.total.value, null)
+  assert.equal(h.state.items.value.length, 0)
+  assert.match(h.state.error.value, /无权查看/)
+  await h.state.retry()
+  assert.match(h.requests.at(-1).url, /page=1&/)
+  assert.equal(h.state.items.value.length, 30)
+  h.dispose()
+})
+
+test('a changing due total restarts the current query without mixing pages', async () => {
+  let shrinking = false
+  const h = harness(url => {
+    const data = page(url)
+    if (shrinking) {
+      data.total = data.counts.due = 26
+      data.items = data.page === 1 ? data.items.slice(0, 26) : []
+    }
+    return response(data)
+  }, { view: 'due' })
+  await flush()
+  h.state.query.value = 'w'
+  await flush()
+  await h.state.reload()
+  shrinking = true
+  await h.state.loadMore()
+  assert.match(h.requests.at(-1).url, /page=1&size=30&q=w$/)
+  assert.equal(h.state.items.value.length, 26)
+  assert.equal(h.state.total.value, 26)
+  assert.ok(h.state.refreshed.value)
+  assert.match(await render(h.state, 'due'), /词表有变化/)
+  h.dispose()
+})
+
+test('inconsistent first-page totals and repeated rows show a recoverable error', async () => {
+  for (const invalid of [
+    data => { data.items = [] },
+    data => { data.total = data.counts.mastered = 2 },
+    data => { data.items[1] = data.items[0] },
+  ]) {
+    let bad = true
+    const h = harness(url => {
+      const data = page(url)
+      if (bad) invalid(data)
+      return response(data)
+    })
+    await flush()
+    assert.equal(h.state.items.value.length, 0)
+    assert.equal(h.state.total.value, null)
+    assert.match(await render(h.state, 'mastered'), /重试/)
+    bad = false
+    await h.state.retry()
+    assert.equal(h.state.items.value.length, 30)
+    h.dispose()
+  }
+})
+
+test('an unconfirmed query and a repeated page cannot silently replace or extend results', async () => {
+  const h = harness(url => {
+    const data = page(url)
+    if (data.page === 2) data.items = page(url.replace('page=2', 'page=1')).items
+    if (data.query) data.query = 'unexpected'
+    return response(data)
+  })
+  await flush()
+  await h.state.loadMore()
+  assert.equal(h.state.items.value.length, 30)
+  assert.ok(h.state.appendError.value)
+  h.state.query.value = 'w4'
+  await flush()
+  await h.state.reload()
+  assert.equal(h.state.items.value.length, 0)
+  assert.ok(h.state.error.value)
+  h.dispose()
+})
+
+test('editing invalidates an in-flight append and retry repeats the failed search', async () => {
   let failNext = false
   const h = harness(url => { if (failNext) { failNext = false; return response(null, 503) } return response(page(url)) }); await flush()
-  // Typed but not yet applied: load more continues the unfiltered list.
+  // An append issued in the same tick belongs to the old results and must not replace the new search.
   h.state.query.value = 'w4'; h.state.loadMore(); await flush()
-  assert.doesNotMatch(h.requests[1].url, /&q=/); assert.equal(h.state.items.value.length, 45)
+  assert.doesNotMatch(h.requests[1].url, /&q=/)
+  assert.ok(h.requests[1].options.signal.aborted)
+  assert.equal(h.state.items.value.length, 0)
   await wait(350); await flush()
   assert.match(h.requests[2].url, /page=1&size=30&q=w4$/)
   // A failed search reload retries that same first page, never the next page of the old list.
   failNext = true; h.state.query.value = 'w1'; await wait(350); await flush()
   assert.match(h.state.error.value, /暂时不可用/)
+  assert.equal(h.state.total.value, null)
+  assert.equal(h.state.items.value.length, 0)
+  assert.equal(h.state.query.value, 'w1')
   h.state.retry(); await flush()
   assert.match(h.requests.at(-1).url, /page=1&size=30&q=w1$/)
   assert.ok(h.state.items.value.every(item => item.wordKey.includes('w1')))

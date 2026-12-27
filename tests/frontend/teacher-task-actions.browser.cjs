@@ -79,7 +79,8 @@ async function scenario(base, viewport) {
     await page.getByLabel('账号',{exact:true}).fill('fixture-account')
     await page.getByLabel('密码',{exact:true}).fill('fixture-password')
     await page.locator('button[type=submit]').click()
-    await page.getByRole('button',{name:'作业',exact:true}).first().click()
+    // The async homework badge can appear before the click, before or after the label.
+    await page.locator('.portal-tabbar:visible,.rail-nav:visible').getByRole('button',{name:/作业/}).click()
     await page.locator('.homework-card').filter({hasText:row.title}).click()
     const detail = page.locator('.homework-detail-drawer')
     await detail.locator('.homework-context-tags').waitFor()
