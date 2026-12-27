@@ -1,0 +1,76 @@
+using System.Text.Json;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+
+namespace WebApi.Mcp;
+
+internal sealed class SkillDirectory(ProviderRouter router, ILogger<SkillDirectory> log)
+{
+    private static Tool Tool(string name, string description, params string[] fields) => new()
+    {
+        Name = name,
+        Description = description,
+        InputSchema = JsonSerializer.SerializeToElement(new
+        {
+            type = "object", additionalProperties = false, required = fields,
+            properties = fields.ToDictionary(f => f, _ => new { type = "string" })
+        })
+    };
+
+    internal static readonly Tool[] Fallback =
+    [
+        Tool("list_skills", "List available workflows and release digests."),
+        Tool("get_skill", "Read a listed SKILL.md by URI and its pinned manifest digest.", "uri", "sha256"),
+        Tool("get_skill_reference", "Read a listed skill reference by URI and its pinned manifest digest.", "uri", "sha256")
+    ];
+
+    internal async Task<SkillPackage[]> AvailableAsync(ProviderAccess access, IList<Tool> visible, CancellationToken ct)
+    {
+        var permissions = visible.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+        var packages = new List<SkillPackage>();
+        foreach (var source in router.SkillSources)
+        foreach (var policy in source.Releases)
+        {
+            if (policy.Required.Length == 0 || !policy.Required.All(permissions.Contains) ||
+                !policy.Required.All(access.Grant.Tools.Contains)) continue;
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            budget.CancelAfter(TimeSpan.FromSeconds(10));
+            try
+            {
+                var package = await source.LoadAsync(access, policy, budget.Token);
+                if (package.Release == policy && !budget.IsCancellationRequested) packages.Add(package);
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                log.LogWarning("MCP {Trace} skill {Skill} version {Version} unavailable",
+                    access.CorrelationId, policy.Name, policy.Version);
+            }
+        }
+        if (!await access.StillGrantedAsync(ct)) throw new McpException("Access denied.");
+        return packages.GroupBy(p => p.Entry).Where(g => g.Count() == 1).Select(g => g.Single()).ToArray();
+    }
+
+    internal async Task<CallToolResult> FallbackAsync(ProviderAccess access, CallToolRequestParams request, CancellationToken ct)
+    {
+        static CallToolResult Text(string value, bool failed = false) =>
+            new() { Content = [new TextContentBlock { Text = value }], IsError = failed };
+
+        var visible = await router.ListAsync(access, [], null, ct);
+        var packages = await AvailableAsync(access, visible.Tools, ct);
+        var args = request.Arguments;
+        if (request.Name == "list_skills" && args is not { Count: > 0 })
+            return Text(JsonSerializer.Serialize(new { skills = packages.Select(p => p.Metadata) }));
+        if (args is { Count: 2 } && args.TryGetValue("uri", out var uri) && uri.ValueKind == JsonValueKind.String &&
+            args.TryGetValue("sha256", out var digest) && digest.ValueKind == JsonValueKind.String)
+        {
+            foreach (var package in packages)
+            {
+                var file = package.Files.SingleOrDefault(f => f.Uri == uri.GetString());
+                if (file == null || (request.Name == "get_skill") != (file.Uri == package.Entry)) continue;
+                if (!digest.ValueEquals(package.Release.Digest)) return Text("Release changed. Reload the skill before writing.", true);
+                return Text(file.Text);
+            }
+        }
+        return Text("Skill unavailable. Check permission and refresh the release before writing.", true);
+    }
+}

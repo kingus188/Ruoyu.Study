@@ -19,6 +19,7 @@ internal sealed class ProviderRouter
     private readonly Slot[] slots;
     private readonly TimeProvider clock;
     private readonly ILogger<ProviderRouter> log;
+    internal IEnumerable<ISkillSource> SkillSources => slots.Select(s => s.Provider).OfType<ISkillSource>();
 
     public ProviderRouter(IEnumerable<IReadProvider> providers, TimeProvider clock, ILogger<ProviderRouter> log)
     {

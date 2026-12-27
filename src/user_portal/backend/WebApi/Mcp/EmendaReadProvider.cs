@@ -6,8 +6,28 @@ using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 namespace WebApi.Mcp;
 
 internal sealed class EmendaReadProvider(IHttpClientFactory clients, EmendaServiceOptions options,
-    EmendaStudentAssertionSigner signer) : IReadProvider
+    EmendaStudentAssertionSigner signer, IEnumerable<SkillPackage.Policy> releases) : IReadProvider, ISkillSource
 {
+    public IReadOnlyList<SkillPackage.Policy> Releases { get; } = releases.Where(r => r.Provider == "emenda").ToArray();
+
+    public async Task<SkillPackage> LoadAsync(ProviderAccess access, SkillPackage.Policy release, CancellationToken ct)
+    {
+        using var http = clients.CreateClient(McpAccessMiddleware.ClientName);
+        await using var index = await ConnectAsync(http, access, "resources/list", ct);
+        var result = await index.ListResourcesAsync(new ListResourcesRequestParams(), ct);
+        var allowed = result.Resources.Select(r => r.Uri).ToHashSet(StringComparer.Ordinal);
+        if (result.NextCursor != null || !allowed.Contains(release.Manifest))
+            throw new InvalidDataException("Skill package unavailable.");
+        await using var reader = await ConnectAsync(http, access, "resources/read", ct);
+        return await SkillPackage.LoadAsync(release, async uri =>
+        {
+            if (!allowed.Contains(uri)) throw new InvalidDataException("Unlisted skill file.");
+            var file = await reader.ReadResourceAsync(uri, cancellationToken: ct);
+            return file.Contents.Single() is TextResourceContents text && text.Uri == uri
+                ? text.Text : throw new InvalidDataException("Unexpected skill response.");
+        });
+    }
+
     public ProviderContract Contract { get; } = new("emenda", new Uri(options.BaseUrl.TrimEnd('/') + "/api/mcp"),
         EmendaServiceOptions.SectionName + ":ApiKey", LoadPolicy());
 
