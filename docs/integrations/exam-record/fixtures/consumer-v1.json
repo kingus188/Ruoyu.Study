@@ -1,0 +1,608 @@
+{
+  "contractId": "ruoyu.study/exam-record/v1",
+  "contractVersion": 1,
+  "artifact": "emenda exam record MCP consumer fixture v1",
+  "synthetic": true,
+  "notes": [
+    "This file is a contract fixture, not a test implementation.",
+    "Cases with expected.publicResultCase resolve to the provider-v1.json case with the same caseId and contractId.",
+    "Cases are independent scenarios; the same synthetic exam may appear with alternative revision histories.",
+    "All identifiers, answers, timestamps and digests are synthetic; no real student material is present."
+  ],
+  "consumer": {
+    "gateway": "user_portal /mcp",
+    "publicTools": [
+      "emenda_get_exam_record",
+      "emenda_validate_exam_record",
+      "emenda_save_exam_record",
+      "emenda_submit_exam_mistakes",
+      "emenda_get_exam_analysis_context"
+    ]
+  },
+  "cases": [
+    {
+      "caseId": "tool-only-read-empty",
+      "polarity": "positive",
+      "scenario": "Tool-only client reads an authorized exam with no prior record, extraction job/version or report.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_get_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000001",
+          "payload": "{}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "get_exam_record"
+        },
+        "publicResultCase": "tool-only-read-empty"
+      },
+      "assertions": [
+        "No prior record, extraction job/version or report is required.",
+        "The read returns the empty state, rules and format support, guidance bundle digest, evidence baseline and work plan and never starts a write.",
+        "A tool-only client discovers and invokes the public tool without a skills extension."
+      ]
+    },
+    {
+      "caseId": "no-extraction-version-save",
+      "polarity": "positive",
+      "scenario": "Direct save from an empty baseline on an exam with no extraction version.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_save_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_save_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000002",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"requestKey\":\"60000000-0000-4000-8000-000000000001\",\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-1\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"paperSection\":{\"value\":\"A\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"printedNumber\":{\"value\":\"1\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"responsePositions\":[{\"ref\":\"q1.r1\",\"printedLabel\":{\"value\":\"(1)\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"response\":{\"state\":{\"value\":\"answered\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"finalAnswer\":{\"value\":\"x = 4\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]}}}]}]},\"compatibility\":{\"documentFormatVersions\":[1],\"ruleCatalogVersions\":[\"2026-12-01\"]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "save_exam_record"
+        },
+        "publicResultCase": "no-extraction-version-save"
+      },
+      "assertions": [
+        "Succeeds with expectedRevision 0 and no prior preview or extraction version.",
+        "The receipt reports revision, digest, changed flag, per-reference outcomes and saved scope without echoing the paper.",
+        "The request key binds retries to identical content."
+      ]
+    },
+    {
+      "caseId": "no-mistakes-validate",
+      "polarity": "positive",
+      "scenario": "Preflight of an all-correct paper with no mistakes and no candidate links.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record",
+        "emenda_validate_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_validate_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000003",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-1\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"locator\":{\"kind\":\"page\"}},{\"id\":\"ev-2\",\"pageId\":\"a0000000-0000-4000-8000-000000000002\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"paperSection\":{\"value\":\"A\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"printedNumber\":{\"value\":\"1\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"maximumScore\":{\"value\":2,\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"responsePositions\":[{\"ref\":\"q1.r1\",\"printedLabel\":{\"value\":\"(1)\",\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]},\"response\":{\"state\":{\"value\":\"answered\",\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]},\"finalAnswer\":{\"value\":\"x = 4\",\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]}},\"originalMarking\":[{\"id\":\"m1\",\"value\":{\"value\":2,\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]},\"maximum\":{\"value\":2,\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"basis\":{\"value\":\"recorded\",\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]}}]}]}]},\"compatibility\":{\"documentFormatVersions\":[1],\"ruleCatalogVersions\":[\"2026-12-01\"]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "validate_exam_record"
+        },
+        "publicResultCase": "no-mistakes-validate"
+      },
+      "assertions": [
+        "Preflight requires both the validate grant and private read access for the same learner, exam and subject.",
+        "Zero mistakes requires no candidate submission; omitted externalLinks means no link is recorded.",
+        "Repeated previews create no record, revision, staging session or receipt."
+      ]
+    },
+    {
+      "caseId": "older-client-legacy-context",
+      "polarity": "positive",
+      "scenario": "Older client without record tools or skills calls the unchanged legacy analysis context.",
+      "clientMode": "older-client",
+      "grants": [
+        "emenda_get_exam_analysis_context"
+      ],
+      "publicCall": {
+        "tool": "emenda_get_exam_analysis_context",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000004",
+          "payload": "{}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "get_exam_analysis_context"
+        },
+        "publicResultCase": "older-client-legacy-context"
+      },
+      "assertions": [
+        "Existing descriptors and grants are unchanged.",
+        "The legacy response is byte-for-byte unchanged before and after a private save and contains no private record existence, counts, revision, coverage, pending status or fragments.",
+        "tools/list for this grant omits the three record tools; no legacy grant acquires a new operation."
+      ]
+    },
+    {
+      "caseId": "read-question-slice-pinned",
+      "polarity": "positive",
+      "scenario": "Revision-pinned question slice exposes stable identity, lineage, unresolved alignment, verified links, approximate locators and unavailable evidence.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_get_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000005",
+          "payload": "{\"view\":\"questions\",\"revision\":2}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "get_exam_record"
+        },
+        "publicResultCase": "read-question-slice-pinned"
+      },
+      "assertions": [
+        "The read is pinned to revision 2; subsequent pages carry the same revision and a cursor bound to it.",
+        "stableId is present; lineage is present on q1.r1; unresolvedAlignment is present on q1.r2; omitted lineage is unknown.",
+        "externalLinks is present on q1 with a verified question link; omitted externalLinks on q1.r1 means no link is recorded.",
+        "A coarse region is marked approximate: true; unavailable source evidence is marked availability: unavailable."
+      ]
+    },
+    {
+      "caseId": "preflight-stale-evidence",
+      "polarity": "negative",
+      "scenario": "Preflight rejects evidence whose source digest no longer matches the evidence baseline.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record",
+        "emenda_validate_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_validate_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000006",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-stale\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"paperSection\":{\"value\":\"A\",\"origin\":\"transcription\",\"evidence\":[\"ev-stale\"]}}]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "validate_exam_record"
+        },
+        "publicResultCase": "preflight-stale-evidence"
+      },
+      "assertions": [
+        "stale_evidence is a safe response with severity error, pointer and repair advice.",
+        "No diff, record, revision or staging session is created."
+      ]
+    },
+    {
+      "caseId": "preflight-duplicate-groups",
+      "polarity": "negative",
+      "scenario": "Preflight rejects duplicate scoring groups that count one response position twice.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record",
+        "emenda_validate_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_validate_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000007",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-1\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"responsePositions\":[{\"ref\":\"q1.r1\",\"response\":{\"state\":{\"value\":\"answered\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]}}}],\"scoreGroups\":[{\"id\":\"g1\",\"members\":[\"q1.r1\"]},{\"id\":\"g2\",\"members\":[\"q1.r1\"]}]}]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "validate_exam_record"
+        },
+        "publicResultCase": "preflight-duplicate-groups"
+      },
+      "assertions": [
+        "duplicate_group is a safe response with severity error, pointer and repair advice.",
+        "A shared mark is counted once; duplicate scoring groups never double-count membership."
+      ]
+    },
+    {
+      "caseId": "save-untrusted-field",
+      "polarity": "negative",
+      "scenario": "Nested identity field in the payload is rejected before delegation and independently by the provider.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_save_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_save_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000008",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"requestKey\":\"60000000-0000-4000-8000-000000000008\",\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-1\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"learnerId\":\"synthetic-learner\",\"response\":{\"state\":{\"value\":\"answered\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]}}}]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "reject",
+        "error": {
+          "code": "untrusted_field",
+          "severity": "error",
+          "ruleId": "ruoyu.exam-record/untrusted_field",
+          "ruleVersion": "1",
+          "pointer": "/delta/questions/0/learnerId",
+          "repair": "Remove identity and service-owned fields from the payload; the gateway and provider supply identity and provenance from trusted context."
+        }
+      },
+      "assertions": [
+        "The gateway rejects banned nested identity keys and service-owned fields without forwarding.",
+        "The provider rejects the same field if reached; no revision, staging session or receipt is created.",
+        "The caller never supplies actor, learner, exam, subject, operation or provenance fields in the payload."
+      ]
+    },
+    {
+      "caseId": "preflight-incomplete-coverage",
+      "polarity": "negative",
+      "scenario": "Preflight accepts a declared-but-uncaptured scope with explicit coverage gaps.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record",
+        "emenda_validate_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_validate_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000009",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"questions\":[{\"ref\":\"q1\",\"responsePositions\":[{\"ref\":\"q1.r1\",\"response\":{}}]}]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "validate_exam_record"
+        },
+        "publicResultCase": "preflight-incomplete-coverage"
+      },
+      "assertions": [
+        "incomplete_coverage is a safe warning; acceptable gaps are distinguished from rejected input.",
+        "Coverage totals equal declared containers and gaps remain visible.",
+        "No record, revision, staging session or receipt is created."
+      ]
+    },
+    {
+      "caseId": "preflight-compound-missing-read",
+      "polarity": "negative",
+      "scenario": "Validate grant without private read access receives a safe denial.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_validate_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_validate_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000010",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"questions\":[{\"ref\":\"q1\",\"responsePositions\":[{\"ref\":\"q1.r1\",\"response\":{}}]}]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "deny",
+        "error": {
+          "code": "record_unavailable",
+          "severity": "error",
+          "ruleId": "ruoyu.exam-record/record_unavailable",
+          "ruleVersion": "1",
+          "pointer": "/",
+          "repair": "The operation is unavailable for the current grant and scope."
+        }
+      },
+      "assertions": [
+        "One prerequisite alone receives the same safe denial as a missing record and reveals no private state.",
+        "No diff, stored position, pending status or existence indicator is returned."
+      ]
+    },
+    {
+      "caseId": "preflight-compound-missing-validate",
+      "polarity": "negative",
+      "scenario": "Private read grant without validate grant receives a safe denial.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_validate_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000011",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"questions\":[{\"ref\":\"q1\",\"responsePositions\":[{\"ref\":\"q1.r1\",\"response\":{}}]}]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "deny",
+        "error": {
+          "code": "record_unavailable",
+          "severity": "error",
+          "ruleId": "ruoyu.exam-record/record_unavailable",
+          "ruleVersion": "1",
+          "pointer": "/",
+          "repair": "The operation is unavailable for the current grant and scope."
+        }
+      },
+      "assertions": [
+        "Read access alone does not imply validate permission.",
+        "The denial is indistinguishable from a missing record or revoked grant for a caller without the full prerequisite."
+      ]
+    },
+    {
+      "caseId": "save-receipt-other-actor",
+      "polarity": "negative",
+      "scenario": "Another authorized actor cannot read a receipt owned by actor A.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_save_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_save_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000012",
+          "payload": "{\"stage\":\"receipt\",\"requestKey\":\"60000000-0000-4000-8000-000000000001\"}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "save_exam_record"
+        },
+        "publicResultCase": "save-receipt-other-actor"
+      },
+      "assertions": [
+        "Receipt lookup is scoped to the actor's own authorized receipts.",
+        "The response is the same as for an unknown key and contains no receipt details or existence confirmation.",
+        "Revocation returns record_unavailable."
+      ]
+    },
+    {
+      "caseId": "candidate-reference-missing-write",
+      "polarity": "negative",
+      "scenario": "Candidate grant alone cannot submit an optional record position reference.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_submit_exam_mistakes"
+      ],
+      "publicCall": {
+        "tool": "emenda_submit_exam_mistakes",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000013",
+          "payload": "{\"expectedVersion\":1,\"fingerprint\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"recordReference\":{\"stableId\":\"sid-q1-r1\",\"revision\":2},\"questions\":[{\"questionId\":\"70000000-0000-4000-8000-000000000001\",\"statement\":\"Solve x + 2 = 6.\",\"studentAnswer\":\"x = 2\",\"referenceAnswer\":\"x = 4\",\"explanation\":\"Subtract 2 from both sides.\",\"evidence\":\"The response writes x = 2 instead of 4.\",\"outcome\":\"incorrect\",\"regions\":[{\"sourceId\":\"a0000000-0000-4000-8000-000000000001\",\"x0\":0.1,\"y0\":0.2,\"x1\":0.6,\"y1\":0.4}]}]}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "deny",
+        "error": {
+          "code": "record_unavailable",
+          "severity": "error",
+          "ruleId": "ruoyu.exam-record/record_unavailable",
+          "ruleVersion": "1",
+          "pointer": "/",
+          "repair": "The operation is unavailable for the current grant and scope."
+        }
+      },
+      "assertions": [
+        "A candidate submission that carries an optional record position reference requires both the candidate submission grant and the record write grant; one alone receives a safe denial.",
+        "The denial reveals no private record existence, association or content.",
+        "Legacy candidate payloads without recordReference still work with the candidate grant alone."
+      ]
+    },
+    {
+      "caseId": "candidate-reference-with-write",
+      "polarity": "positive",
+      "scenario": "Candidate and record write grants submit a candidate linked to an existing response position without private read access.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_submit_exam_mistakes",
+        "emenda_save_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_submit_exam_mistakes",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000014",
+          "payload": "{\"expectedVersion\":1,\"fingerprint\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"recordReference\":{\"stableId\":\"sid-q1-r1\",\"revision\":2},\"questions\":[{\"questionId\":\"70000000-0000-4000-8000-000000000001\",\"statement\":\"Solve x + 2 = 6.\",\"studentAnswer\":\"x = 2\",\"referenceAnswer\":\"x = 4\",\"explanation\":\"Subtract 2 from both sides.\",\"evidence\":\"The response writes x = 2 instead of 4.\",\"outcome\":\"incorrect\",\"regions\":[{\"sourceId\":\"a0000000-0000-4000-8000-000000000001\",\"x0\":0.1,\"y0\":0.2,\"x1\":0.6,\"y1\":0.4}]}]}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "submit_exam_mistakes"
+        },
+        "publicResultCase": "candidate-reference-with-write"
+      },
+      "assertions": [
+        "The compound grant is rechecked before delegation; no private read grant is required or granted.",
+        "The provider validates the optional reference and returns no record content or private state.",
+        "A unique match links once; without a unique match the association stays pending without confirming existence; cross-exam or foreign references are rejected as record_reference_rejected."
+      ]
+    },
+    {
+      "caseId": "save-staged-chunks-and-receipt",
+      "polarity": "positive",
+      "scenario": "Bounded chunks stage, commit and look up a receipt for a large capture.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_save_exam_record"
+      ],
+      "steps": [
+        {
+          "publicCall": {
+            "tool": "emenda_save_exam_record",
+            "arguments": {
+              "examId": "10000000-0000-4000-8000-000000000001",
+              "requestId": "20000000-0000-4000-8000-000000000020",
+              "payload": "{\"stage\":\"begin\",\"expectedRevision\":0,\"formatVersion\":1,\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"length\":523,\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\",\"compatibility\":{\"documentFormatVersions\":[1],\"ruleCatalogVersions\":[\"2026-12-01\"]}}"
+            }
+          },
+          "expected": {
+            "gatewayDecision": "allow",
+            "delegatesTo": {
+              "provider": "emenda",
+              "operation": "save_exam_record"
+            },
+            "publicResultStep": 0
+          }
+        },
+        {
+          "publicCall": {
+            "tool": "emenda_save_exam_record",
+            "arguments": {
+              "examId": "10000000-0000-4000-8000-000000000001",
+              "requestId": "20000000-0000-4000-8000-000000000021",
+              "payload": "{\"stage\":\"part\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"part\":0,\"data\":\"eyJldmlkZW5jZSI6W3siaWQiOiJldi0xIiwicGFnZUlkIjoiYTAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwic291cmNlVmVyc2lvbiI6ImFyY2hpdmUtdjEiLCJzb3VyY2VEaWdlc3QiOiIxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIiwibG9jYXRvciI6eyJraW5kIjoicGFnZSJ9fV0sInF1ZXN0aW9ucyI6W3sicmVmIjoicTEiLCJwYXBlclNlY3Rpb24iOnsidmFsdWUiOiJBIiwib3JpZ2luIjoidHJhbnNjcmlwdGlvbiIsImV2aWRlbmNlIjpbImV2LTEiXX0sInByaW50ZWROdW1iZXIiOnsidmFsdWUiOiIyIiwib3JpZ2luIjoidHJhbnNjcmlwdGlvbiIsImV2aWRlbmNlIjpbImV2LTEiXX0sInJlc3BvbnNlUG9zaXRpb25zIjpbeyJyZWYiOiJxMS5yMSIsInJlc3BvbnNlIjp7InN0YXRlIjp7InZhbHVlIjoiYmxhbmtfYW5zd2VyX2xpbmUiLCJvcmlnaW4iOiJ0cmFuc2NyaXB0aW9uIiwiZXZpZGVuY2UiOlsiZXYtMSJdfX19XX1dfQ\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
+            }
+          },
+          "expected": {
+            "gatewayDecision": "allow",
+            "delegatesTo": {
+              "provider": "emenda",
+              "operation": "save_exam_record"
+            },
+            "publicResultStep": 1
+          }
+        },
+        {
+          "publicCall": {
+            "tool": "emenda_save_exam_record",
+            "arguments": {
+              "examId": "10000000-0000-4000-8000-000000000001",
+              "requestId": "20000000-0000-4000-8000-000000000022",
+              "payload": "{\"stage\":\"commit\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
+            }
+          },
+          "expected": {
+            "gatewayDecision": "allow",
+            "delegatesTo": {
+              "provider": "emenda",
+              "operation": "save_exam_record"
+            },
+            "publicResultStep": 2
+          }
+        },
+        {
+          "publicCall": {
+            "tool": "emenda_save_exam_record",
+            "arguments": {
+              "examId": "10000000-0000-4000-8000-000000000001",
+              "requestId": "20000000-0000-4000-8000-000000000023",
+              "payload": "{\"stage\":\"receipt\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
+            }
+          },
+          "expected": {
+            "gatewayDecision": "allow",
+            "delegatesTo": {
+              "provider": "emenda",
+              "operation": "save_exam_record"
+            },
+            "publicResultStep": 3
+          }
+        }
+      ],
+      "assertions": [
+        "The session is bound to operation, learner, exam, actor, expected revision, size, expiry and whole-body digest.",
+        "A partial chunk never becomes a record; only commit after the complete digest and length validates.",
+        "Each part, commit and receipt lookup is a separate signed invocation with its own requestId and invocation.",
+        "The receipt is returned for the actor's own authorized request and replay returns the original receipt."
+      ]
+    },
+    {
+      "caseId": "unsupported-document-format",
+      "polarity": "negative",
+      "scenario": "Unsupported document format fails safely without partial application.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record",
+        "emenda_validate_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_validate_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000030",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":2,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "validate_exam_record"
+        },
+        "publicResultCase": "unsupported-document-format"
+      },
+      "assertions": [
+        "incompatible_format is returned with the supported versions and no partial diff, mutation or staging.",
+        "A stored snapshot is never downgraded in place."
+      ]
+    },
+    {
+      "caseId": "unresolved-alignment-blocks-mark",
+      "polarity": "negative",
+      "scenario": "Preflight rejects a mark change on a scope carrying unresolvedAlignment.",
+      "clientMode": "tool-only",
+      "grants": [
+        "emenda_get_exam_record",
+        "emenda_validate_exam_record"
+      ],
+      "publicCall": {
+        "tool": "emenda_validate_exam_record",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000031",
+          "payload": "{\"expectedRevision\":2,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"questions\":[{\"ref\":\"q1\",\"stableId\":\"sid-q1\",\"responsePositions\":[{\"ref\":\"q1.r2\",\"stableId\":\"sid-q1-r2\",\"originalMarking\":[{\"id\":\"m-blocked\",\"value\":{\"value\":2,\"origin\":\"transcription\",\"evidence\":[\"ev-coarse-1\"]}}]}]}]}}"
+        }
+      },
+      "expected": {
+        "gatewayDecision": "allow",
+        "delegatesTo": {
+          "provider": "emenda",
+          "operation": "validate_exam_record"
+        },
+        "publicResultCase": "unresolved-alignment-blocks-mark"
+      },
+      "assertions": [
+        "unresolved_alignment_blocks_scope blocks scoring-membership, mark, score, verified-status, split and merge changes on the affected scope.",
+        "Unverified readings, evidence, observations and notes remain allowed.",
+        "Resolution requires new archived evidence leaving one candidate or an authorized correction naming the exact scope."
+      ]
+    }
+  ]
+}
