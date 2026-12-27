@@ -18,6 +18,8 @@ export interface ReportView {
 }
 export interface PublishedReport extends ReportView { publication: Publication }
 export interface ReportPreview extends ReportView {
+  ready?: boolean
+  issues?: { code: string; severity: string; location: { field: string; page?: number; line?: number } }[]
   revision: number
   published?: number
   fingerprint: string

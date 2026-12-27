@@ -35,6 +35,10 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
   let draft = { number: 2, body: '# 教师草稿' }
   const fingerprint = 'b'.repeat(64)
   const writes = []
+  let previewReady = false, cancelled = 0, outcome = 'rendering', mode, jobId, compilation = false
+  const pdf = process.env.EXAM_PDF_SAMPLE ? require('node:fs').readFileSync(process.env.EXAM_PDF_SAMPLE)
+    : Buffer.from('%PDF-1.7\nsynthetic report\n%%EOF')
+  const sha256 = require('node:crypto').createHash('sha256').update(pdf).digest('hex')
   if (teacher) await page.route(/\/api\/auth\/(password-login|me|refresh)$/, async route => {
     const data = await (await route.fetch()).json()
     Object.assign(data.userInfo, { subjects: [2, 3], subjectsName: '数学、英语' })
@@ -50,10 +54,28 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
     if (url.pathname.endsWith('/exams')) return ok({ items: [paper], subjects: [2, 3], hasMore: false })
     if (!resource) return ok(paper)
     if (resource === 'annotations/summary') return ok({ positions: [] })
-    if (resource.endsWith('/annotation')) return ok({ document: { version: 1, marks: [] } })
+    if (resource.endsWith('/annotation')) return ok({ document: { version: 1, marks: [] }, editToken: null })
     if (resource.startsWith('pages/')) return route.fulfill({ contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="680"><rect width="500" height="680" fill="white"/></svg>' })
     if (denied) return route.fulfill({ status: 403 })
+    if (resource === 'exports/options') return ok(compilation
+      ? { compilation: true, omissions: ['整卷分析报告', '未经确认的内容'] }
+      : { published: 2, draft: teacher ? 4 : undefined, compilation: false, omissions: [] })
+    if (resource === 'exports') {
+      const input = req.postDataJSON()
+      assert(input.requestKey)
+      mode = input.mode
+      assert.equal(input.revision, mode === 'draft' ? 4 : mode === 'published' ? 2 : null)
+      if (mode === 'draft') assert(teacher)
+      jobId = randomUUID()
+      return ok({ jobId, mode, revision: input.revision ?? undefined })
+    }
+    if (resource === 'exports/' + jobId) {
+      if (req.method() === 'DELETE') { cancelled++; return ok({ state: 'cancelled' }) }
+      return ok({ jobId, mode, revision: mode === 'draft' ? 4 : mode === 'published' ? 2 : undefined,
+        state: outcome, progress: 1, total: 2, length: pdf.length, sha256, failure: 'original_unavailable', retryable: true })
+    }
+    if (resource === 'exports/' + jobId + '/file') return route.fulfill({ contentType: 'application/pdf', body: pdf })
     if (resource === 'corrections') return ok({ examId: paper.id, items: [correction], hasMore: false })
     if (resource === 'report/history') return ok(empty ? [] : [entry(published), entry(1)])
     if (resource === 'report/published') {
@@ -72,7 +94,8 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
       draft = { number: 4, body: body.body }
       return ok(draft)
     }
-    if (resource === 'report/preview') return ok({ ...view(4), revision: 4, published, fingerprint })
+    if (resource === 'report/preview') return ok({ ...view(4), revision: 4, published, fingerprint,
+      ready: previewReady, issues: previewReady ? [] : [{ code: 'pending_decision', location: { page: 2 } }] })
     if (resource === 'report/publish') {
       const body = req.postDataJSON()
       assert.equal(body.expectedPublished, 2)
@@ -95,6 +118,41 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
   await button('考试档案').click()
   await page.locator('.exams .record').click()
   await button('放大原卷').waitFor()
+  if (teacher) await button('导出 PDF').press('Enter')
+  else await button('导出 PDF').tap()
+  await button('完整分析版').waitFor()
+  assert.equal(await button('草稿预览版').count(), teacher ? 1 : 0)
+  if (process.env.EXAM_REPORT_SCREENSHOTS) await page.screenshot({
+    path: require('node:path').join(process.env.EXAM_REPORT_SCREENSHOTS, teacher ? 'export-teacher.png' : 'export-learner.png'),
+  })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await button('完整分析版').click()
+  await page.getByText(/正在处理原卷 1\/2/).waitFor()
+  const deletion = page.waitForResponse(r => r.request().method() === 'DELETE')
+  await button('取消导出').click()
+  await deletion
+  assert.equal(cancelled, 1)
+  outcome = 'failed'
+  await button('完整分析版').click()
+  await page.getByText(/原卷读取失败/).waitFor()
+  outcome = 'ready'
+  async function download(label, expected) {
+    const getting = page.waitForEvent('download')
+    await button(label).click()
+    const result = await getting
+    assert(result.suggestedFilename().endsWith('-' + expected + '.pdf'))
+    assert(require('node:fs').readFileSync(await result.path()).equals(pdf))
+  }
+  await download('重试导出', '完整分析版')
+  if (teacher) await download('草稿预览版', '草稿预览版')
+  await button('收起').click()
+  compilation = true
+  await button('导出 PDF').click()
+  await page.getByText(/未包含整卷分析报告、未经确认的内容/).waitFor()
+  assert.equal(await button('完整分析版').count(), 0)
+  await download('已有资料汇编', '已有资料汇编')
+  await button('收起').click()
+  compilation = false
   await tab('原卷与批注').press('ArrowRight')
   await page.getByText(/还没有已发布的分析/).waitFor()
   empty = false
@@ -125,6 +183,12 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
     await button('编辑分析').click()
     const area = page.getByLabel('分析正文 · Markdown')
     await area.fill('# 本地未保存内容')
+    await tab('原卷与批注').click()
+    await button('导出 PDF').click()
+    await page.getByText('请先保存或取消正在编辑的内容。').waitFor()
+    assert.equal(await button('标准批注版').count(), 0)
+    await button('收起').click()
+    await tab('试卷分析').click()
     await page.getByLabel('插入引用').selectOption('::exam-score')
     const mine = await area.inputValue()
     assert(mine.includes('::exam-score'))
@@ -138,6 +202,10 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
     await button('保存草稿').click()
     await button('预览已保存草稿').click()
     await page.getByText('学生视图预览 · 第 4 版').waitFor()
+    await page.getByText(/有待审核的题目/).waitFor()
+    assert(await button('发布给学生').isDisabled())
+    previewReady = true
+    await button('预览已保存草稿').click()
     assert.equal(publishes, 0)
     await button('发布给学生').click()
     await page.getByRole('heading', { name: '验算能挽回的分数 4' }).waitFor()

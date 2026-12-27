@@ -22,6 +22,7 @@ const props = defineProps<{ exam: Exam; path: string; fetcher: EmendaFetcher }>(
 const emit = defineEmits<{ saved: [id: string, scores: ExamScore] }>()
 const scores = ref(copyScores(props.exam))
 const editing = ref(false)
+defineExpose({ editing })
 const saving = ref(false)
 const error = ref('')
 const life = new AbortController()

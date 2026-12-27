@@ -87,6 +87,37 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
             return File(result.Bytes, "application/json");
         }, ct);
 
+    [HttpGet("{id:guid}/exports/options")]
+    public Task<IActionResult> ExportOptionsAsync(Guid student, Guid id, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.Options), ct);
+
+    [HttpPost("{id:guid}/exports"), Consumes("application/json"), RequestSizeLimit(2048)]
+    public Task<IActionResult> StartExportAsync(Guid student, Guid id, ExamExportRequest input, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.Start, Input: input), ct);
+
+    [HttpGet("{id:guid}/exports/{job:guid}")]
+    public Task<IActionResult> ExportStatusAsync(Guid student, Guid id, Guid job, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.Status, job), ct);
+
+    [HttpDelete("{id:guid}/exports/{job:guid}")]
+    public Task<IActionResult> CancelExportAsync(Guid student, Guid id, Guid job, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.Cancel, job), ct);
+
+    [HttpGet("{id:guid}/exports/{job:guid}/file")]
+    public Task<IActionResult> ExportFileAsync(Guid student, Guid id, Guid job, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.File, job), ct);
+
+    private Task<IActionResult> ExportAsync(Guid student, Guid id, ExamExportCall export, CancellationToken ct) =>
+        WithPaperAsync(student, id, async subject =>
+        {
+            if (export.Input?.Mode == "draft") return Forbid();
+            var result = await emenda.ReportAsync(new(student, id, subject, null, ExamReportAction.Export, Export: export), ct);
+            Response.StatusCode = result.StatusCode;
+            if (export.Action != ExamExportAction.File || result.StatusCode != 200) return File(result.Bytes, "application/json");
+            return await WithPaperAsync(student, id, current => Task.FromResult<IActionResult>(current == subject
+                ? File(result.Bytes, "application/pdf", "exam.pdf") : Forbid()), ct);
+        }, ct);
+
     private sealed record Paper(Guid Id, int? Subject);
     private sealed record PaperResponse(Paper? Data);
 

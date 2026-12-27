@@ -437,13 +437,17 @@ public sealed class SharedMistakeStaffAuthorizationTests
         factory.Emenda.Setup(c => c.ReportAsync(publication,
             It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaCollectionResponse("{}"u8.ToArray(), "application/json"));
         (await client.PostAsJsonAsync(path + "publish", publish)).EnsureSuccessStatusCode();
-        current = 3;
+        var job = Guid.NewGuid();
+        factory.Emenda.Setup(c => c.ReportAsync(It.Is<ExamReportCall>(q => q.Teacher == teacher && q.Export != null &&
+            q.Export.Job == job && q.Export.Binding != Guid.Empty), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => { current = 3; return new EmendaCollectionResponse("%PDF"u8.ToArray(), "application/pdf"); });
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Exams}/{ItemId}/exports/{job}/file")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(path + "publish", publish)).StatusCode);
         current = null;
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path + "published")).StatusCode);
         mapping.Students.Clear();
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path + "history")).StatusCode);
-        factory.Emenda.Verify(c => c.ReportAsync(It.IsAny<ExamReportCall>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+        factory.Emenda.Verify(c => c.ReportAsync(It.IsAny<ExamReportCall>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
     }
 
     [Fact]
