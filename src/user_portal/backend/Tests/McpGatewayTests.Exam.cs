@@ -78,7 +78,7 @@ public sealed partial class McpGatewayTests
             if (receipts.TryGetValue(request, out var prior)) return prior;
             var exam = new
             {
-                id = Id, subject, fingerprint = "synthetic", scoreToken = Id,
+                id = Id, subject, fingerprint = $"synthetic-{documents.Count}-{version}", scoreToken = Id,
                 score = subject == 4 ? new { earned = 101, maximum = 118, a = 88, b = 13 }
                     : new { earned = 58, maximum = 100, a = 36, b = 22 },
                 pages = pages.Select((id, i) => new { id, position = i + 1,
@@ -96,10 +96,15 @@ public sealed partial class McpGatewayTests
                     var position = input.GetProperty("position").GetInt32();
                     var pageId = input.GetProperty("pageId").GetGuid();
                     Assert.Equal(pages[position - 1], pageId);
-                    if (name == "save_exam_annotations") documents.Add(pageId, input.GetProperty("document"));
+                    if (name == "save_exam_annotations")
+                    {
+                        documents.Add(pageId, input.GetProperty("document"));
+                        return new { position, pageId, editToken = request };
+                    }
                     if (name == "get_exam_annotations") return new { document = documents[pageId] };
                     return new { pageId, position };
                 case "submit_exam_mistakes":
+                    Assert.Equal(exam.fingerprint, input.GetProperty("fingerprint").GetString());
                     foreach (var q in input.GetProperty("questions").EnumerateArray())
                         pending.Add(JsonSerializer.SerializeToElement(new { questionId = q.GetProperty("questionId"),
                             itemId = Guid.NewGuid(), studentAnswer = q.GetProperty("studentAnswer"),
@@ -130,8 +135,9 @@ public sealed partial class McpGatewayTests
                     receipts.Add(request, new { revision = 1 });
                     return null; // durable write with a lost response
                 case "get_exam_report_draft": return new { body = draft };
-                case "validate_exam_analysis": return new { ready = pending.Count == 0 && draft != null, fingerprint = "synthetic" };
+                case "validate_exam_analysis": return new { ready = pending.Count == 0 && draft != null, exam.fingerprint };
                 case "publish_exam_report":
+                    Assert.Equal(exam.fingerprint, input.GetProperty("fingerprint").GetString());
                     published = draft;
                     return new { revision = 1 };
                 case "get_exam_report": return new { body = published };
@@ -276,7 +282,8 @@ public sealed partial class McpGatewayTests
                 type = "check", x = 0.1, y = i * 0.05, size = 0.02, width = 0.002, color = "#ff0000" }).ToArray();
             var edit = new { position, pageId, baseEditToken = (string?)null, document = new { version = 1, marks } };
             await Call("preview_exam_annotations", edit);
-            await Call("save_exam_annotations", edit);
+            var stored = await Call("save_exam_annotations", edit);
+            await Call("preview_exam_annotations", new { position, pageId, baseEditToken = stored.GetProperty("editToken"), document = (string?)null });
             var saved = await Call("get_exam_annotations", read);
             Assert.True(JsonElement.DeepEquals(saved.GetProperty("document"), JsonSerializer.SerializeToElement(edit.document)));
         }
@@ -290,7 +297,8 @@ public sealed partial class McpGatewayTests
             evidence = $"P{i + 1} final box", explanation = correction, outcome = "incorrect",
             regions = new[] { new { sourceId = inventory[i].GetProperty("id"), x0 = 0.1, y0 = 0.1, x1 = 0.9, y1 = 0.8 } }
         }).ToArray();
-        await Call("submit_exam_mistakes", new { questions, expectedVersion = 0, fingerprint = context.GetProperty("exam").GetProperty("fingerprint") });
+        var marked = await Call("get_exam", new { });
+        await Call("submit_exam_mistakes", new { questions, expectedVersion = 0, fingerprint = marked.GetProperty("fingerprint") });
         var reviewed = new HashSet<Guid>();
         for (int chunk = 0; chunk < 2; ++chunk)
         {
