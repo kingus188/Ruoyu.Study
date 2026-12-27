@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "provider": "sample",
+  "operations": [
+    {
+      "name": "get_mistake",
+      "version": 1,
+      "permission": "sample_get_mistake",
+      "effect": "read",
+      "maxRequestBytes": 65536,
+      "timeoutSeconds": 45,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
