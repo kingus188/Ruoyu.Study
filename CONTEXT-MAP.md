@@ -17,6 +17,8 @@ Ruoyu.Study contains multiple bounded contexts. Contexts are divided by domain l
 
 ## Relationships
 
+- [Ruoyu MCP gateway and domain providers](./docs/adr/0052-mcp-provider-gateway.md) — the target design keeps external agent access and cross-domain skills in Ruoyu.Study. Emenda owns single-exam reports and teaching skills. Studia retains learning assessments across sources.
+
 - **Mistake Learning, Question Catalog and Homework** — [ADR-0046](./docs/adr/0046-mistake-repractice.md) describes [paper-based mistake re-practice](./docs/integrations/mistake-repractice/spec.md). Mistake Learning supplies original error evidence and catalog references. Question Catalog supplies print content and accepts changed print defaults from Homework after publication. Homework owns the assigned paper, return, assessment and progress.
 
 - [Learning Analysis → Homework](./docs/adr/0044-assign-analysis-exercises.md) — Studia keeps the association between one versioned exercise and its ordinary Exercita homework. The teacher portal coordinates publication.

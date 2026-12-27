@@ -1,5 +1,7 @@
 # Ruoyu MCP
 
+This page describes current access. See the [target provider and Skills over MCP design](../../../../docs/integrations/exam-analysis.md) for proposed capabilities and migration boundaries.
+
 Send a trusted agent the public HTTPS URL at /mcp/setup.html and ask it to install Ruoyu MCP. The HTML contains the complete pairing protocol without JavaScript or sign-in. Send the code and the absolute /mcp/authorize URL to the user, who signs in and approves there. Never put codes in URLs.
 
 For WorkBuddy, verify /mcp/install.py against the SHA-256 on the setup page, then run it with Python 3.9+ using the trusted HTTPS origin. Update the published hash whenever the script changes. The script stores a permanent plaintext bearer in the private user profile ~/.workbuddy/mcp.json, preserves other servers, checks for concurrent edits and verifies tool discovery. Reload WorkBuddy and confirm the tools are visible in a fresh session. Other clients use their native credential stores.

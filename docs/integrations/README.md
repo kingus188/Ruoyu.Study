@@ -1,5 +1,7 @@
 # Cross-Service Integration Contracts
 
+- Ruoyu MCP and single-exam reports · [Target design](exam-analysis.md) · [ADR-0052](../adr/0052-mcp-provider-gateway.md) · [Implementation plan](../../.agent/plans/exam-analysis.md)
+
 - Paper-based mistake re-practice · [Product specification](mistake-repractice/spec.md) · [Provider contracts and implementation](mistake-repractice/design.md) · [ADR-0046](../adr/0046-mistake-repractice.md)
 
 ## Historical references

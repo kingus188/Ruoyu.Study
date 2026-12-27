@@ -5,6 +5,12 @@
 
 [Vocabulary roster API benchmark](overview/vocabulary-roster-benchmark.md)
 
+## Agent access and exam analysis
+
+- [Current Ruoyu MCP access](../src/user_portal/docs/Integration/Mcp.md) and [exam archive](../src/user_portal/docs/modules/ExamArchive.md)
+- [ADR-0052 · Public gateway with domain-owned providers](adr/0052-mcp-provider-gateway.md)
+- [Target design for Skills over MCP, reports and PDF export](integrations/exam-analysis.md) · [Phased implementation plan](../.agent/plans/exam-analysis.md)
+
 ## Paper-based mistake re-practice
 
 - [Agreed product specification](integrations/mistake-repractice/spec.md)

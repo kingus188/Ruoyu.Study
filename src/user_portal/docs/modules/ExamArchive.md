@@ -24,6 +24,8 @@ Scores and metadata use the latest scoreToken. Reopen the paper after a conflict
 
 ## Annotated PDF
 
+The [planned two-mode export](../../../../docs/integrations/exam-analysis.md#two-downloads) keeps the following standard browser workflow.
+
 Both portals provide 导出带批注 PDF on the exam page viewer. Finish editing and save marks before exporting. The download uses the displayed exam metadata, including available section scores, and reads each authorized original and its saved annotation document in order. Hiding the overlay does not suppress marks in the PDF. Each page becomes an A4 photo page in the matching orientation. Chinese text and pen strokes are rendered in the browser. The PDF is a printable snapshot without editable layers or searchable text. A failed page stops the download. Cancel or close the viewer to abandon the export. The workflow stores no new paper image or PDF on the server.
 
 ## Page annotations
