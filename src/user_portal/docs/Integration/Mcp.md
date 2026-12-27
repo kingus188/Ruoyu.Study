@@ -122,3 +122,7 @@ v1.<grant>.<account>.<exam>.<subject>.<requestId>.<invocation>.<payloadDigest>
 ```
 
 The portal student assertion binds the exact purpose `mcp-exam:<operation>:<delegation>`, learner, registered caller and `/api/mcp` path. Emenda must verify all bindings again against the actual operation and evidence before use. It cannot rely on an agent-supplied actor or a read assertion. The current grant, student link and staff assignment are checked around each dispatch. The application logs server correlation and invocation IDs, grant reference, approved operation, provider, version, outcome and duration. The `Ruoyu.Study.Mcp` meter counts `ruoyu.mcp.operation.calls` by approved operation and outcome. Keep payloads, images, answers and credentials out of telemetry.
+
+## Compatibility counters
+
+Observe the `Ruoyu.Study.Mcp` meter and `ruoyu.mcp.compatibility` counter by the single bounded `path` tag. LegacyList and GatewayList count tool listings through the original and discovery paths. SkillTool counts fallback tool attempts. Native counts valid native results and UnsupportedVersion counts a version rejection after matching headers. These count protocol events. A client can take multiple paths, and a locally installed package is indistinguishable from ordinary tool traffic. Use the synthetic native, fallback and installed-package runs for client parity. Keep client names, supplied versions and all learner content out of labels. See the [isolated recovery sequence](../../../../docs/release-and-deployment.md#exam-analysis-recovery-rehearsal).
