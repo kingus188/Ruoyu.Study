@@ -326,6 +326,8 @@ watch(isLoggedIn, (signedIn) => {
 /* 日知 skin: the class board takes a context column on a wide desktop, so its page runs wider. */
 :global(.portal-shell:has(.rizhi-board)) { --portal-column: 1320px; }
 .ip-page.rizhi-board { max-width: 1320px; }
+/* DailyBoard supplies the reporting date from the service. A local date could disagree across time zones. */
+.rizhi-board :deep(.rizhi-head-date) { display: none; }
 
 .head-action {
   display: inline-flex;

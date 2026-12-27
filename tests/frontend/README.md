@@ -361,6 +361,8 @@ The same routine checks the photo import in mobile WebKit and desktop Chromium w
 
 ### Listening calendar and server dates
 
+After building the teacher frontend, run `node tests/frontend/teacher-listening.browser.cjs` with Playwright and Chromium. It serves the synthetic Daily fixture on loopback. The test covers the yesterday filter, keyboard date selection, a failed day and retry, long recording names, student navigation and focus on close at 390, 768 and 1280 pixels.
+
 Run `node --test tests/frontend/listening-calendar.test.cjs tests/frontend/textbook-audio.test.cjs tests/frontend/vocabulary-checkins.test.cjs tests/frontend/vocabulary-learning.test.cjs` after student frontend npm ci. Shared calendar tests execute the actual Vue script/template for both portal paths, date detail, separate passes, history exclusion, errors and stale students. Meter tests cover native wrap, skipped short recordings, final unsampled progress at pause/hide/stop/track change/student switch/unmount, and the original student/visit ownership of closing loop passes. Build both frontends. Server PostgreSQL and BFF permissions remain separate required checks; see [Student calendar](https://github.com/philfanzhou/Studia/blob/main/docs/modules/ListeningCalendar.md).
 
 ## Vocabulary notebook

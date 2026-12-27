@@ -5,8 +5,8 @@ const flush=async()=>{for(let i=0;i<12;i++){await new Promise(r=>setImmediate(r)
 const reply=data=>new Response(JSON.stringify({success:true,data}),{status:200})
 const calendar=id=>({studentId:id,today:'2026-10-27',trackingFrom:'2026-10-27',month:'2026-10',days:[{date:'2026-10-26',listenedMs:null,completed:false,state:'noData'},{date:'2026-10-27',listenedMs:600001,completed:true,state:'checkedIn'},{date:'2026-10-28',listenedMs:null,completed:false,state:'future'}]})
 const detail=(id,date)=>({studentId:id,today:'2026-10-27',trackingFrom:'2026-10-27',date,listenedMs:date.endsWith('26')?null:600001,completed:date.endsWith('27'),page:1,pageSize:50,totalCount:2,items:date.endsWith('26')?[]:[1,2].map(n=>({id:String(n),startedAt:`2026-10-27T0${n}:00:00Z`,documentTitle:'教材',scopePath:'Unit 1',nodePath:'Unit 1 > Section A',fileName:'lesson.mp3',listenedMs:n===1?300001:300000}))})
-function page(teacher=false,fetcher){
- const calls=[],lifecycle=[],timers=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options)=>{calls.push({url,options});return fetcher?fetcher(url,options,props.studentId):reply(url.includes('/days/')||url.includes('/listening-days/')?detail(props.studentId,url.match(/\d{4}-\d{2}-\d{2}/)[0]):calendar(props.studentId))}})
+function page(teacher=false,fetcher,initialDate){
+ const calls=[],lifecycle=[],timers=[],props=vue.reactive({studentId:'student-a',teacher,initialDate,fetcher:async(url,options)=>{calls.push({url,options});return fetcher?fetcher(url,options,props.studentId):reply(url.includes('/days/')||url.includes('/listening-days/')?detail(props.studentId,url.match(/\d{4}-\d{2}-\d{2}/)[0]):calendar(props.studentId))}})
  const filename=path.join(root,'src/ruoyu.common/frontend/shared/components/data/ListeningCalendar.vue'),{descriptor}=compiler.parse(fs.readFileSync(filename,'utf8'))
  const script=compiler.compileScript(descriptor,{id:'listening-calendar'}),template=compiler.compileTemplate({source:descriptor.template.content,filename,id:'listening-calendar',compilerOptions:{bindingMetadata:script.bindings}})
  assert.deepEqual(template.errors,[])
@@ -34,6 +34,201 @@ test('switching students discards a late calendar response and clears old detail
 test('calendar failures are retryable and never turn into zero listening',async()=>{
  let fail=true;const p=page(false,(url,options,id)=>fail?Promise.reject(new Error('offline')):Promise.resolve(reply(url.includes('listening-days')?detail(id,'2026-10-27'):calendar(id))))
  await flush();assert.ok(p.ui.error.value);assert.equal(p.ui.calendar.value,null);fail=false;await p.ui.load();await flush();assert.equal(p.ui.calendar.value.days[1].listenedMs,600001);p.dispose()
+})
+
+test('the yesterday filter opens the last day of the previous month for each student on the first', async () => {
+  const date = '2026-09-30'
+  const p = page(true, (url, options, id) => {
+    const data = { studentId: id, today: '2026-10-01', trackingFrom: '2026-09-01' }
+    const day = { date, listenedMs: 0, completed: false, state: 'missed' }
+    if (url.includes('/days/')) return reply({ ...data, ...day, page: 1, pageSize: 50, totalCount: 0, items: [] })
+    return reply({ ...data, month: '2026-09', days: [day] })
+  }, date)
+  for (const student of ['student-a', 'student-b']) {
+    p.props.studentId = student
+    await flush()
+    assert.match(p.calls.at(-2).url, /calendar\?month=2026-09$/)
+    assert.equal(p.ui.details.value.studentId, student)
+    assert.equal(p.ui.details.value.date, date)
+    assert.match(await p.html(), /9月30日 周三 · 昨天/)
+  }
+  p.dispose()
+})
+
+test('opening the yesterday filter after midnight uses the latest service date even across months', async () => {
+  for (const hint of ['2026-10-15', '2026-09-30']) {
+    const today = hint === '2026-09-30' ? '2026-10-02' : '2026-10-17'
+    const yesterday = hint === '2026-09-30' ? '2026-10-01' : '2026-10-16'
+    const p = page(true, (url, options, id) => {
+      if (url.includes('/days/')) return reply({ ...detail(id, yesterday), today })
+      const month = new URL(url, 'http://fixture').searchParams.get('month')
+      return reply({ ...calendar(id), today, month, days: [{ date: yesterday, state: 'missed', listenedMs: 0, completed: false }] })
+    }, hint)
+    await flush()
+    assert.equal(p.ui.details.value.date, yesterday)
+    assert.equal(p.ui.calendar.value.month, '2026-10')
+    assert.equal(p.calls.filter(call => call.url.includes('/days/')).length, 1)
+    assert.ok(p.calls.at(-1).url.includes('/days/' + yesterday))
+    p.dispose()
+  }
+})
+
+test('yesterday follows midnight between the first month and day reads, including a month change', async () => {
+  for (const [before, after, hint] of [
+    ['2026-10-17', '2026-10-18', '2026-10-16'],
+    ['2026-11-01', '2026-11-02', '2026-10-31'],
+  ]) {
+    let months = 0
+    const p = page(true, (url, options, id) => {
+      if (url.includes('/days/')) {
+        const date = url.match(/\d{4}-\d{2}-\d{2}/)[0]
+        return reply({ ...detail(id, date), today: after, listenedMs: 0, completed: false, totalCount: 0, items: [] })
+      }
+      const month = new URL(url, 'http://fixture').searchParams.get('month')
+      const days = [hint, before].filter(date => date.startsWith(month))
+        .map(date => ({ date, state: 'missed', listenedMs: 0, completed: false }))
+      return reply({ ...calendar(id), today: ++months === 1 ? before : after, month, days })
+    }, hint)
+    await flush()
+    assert.equal(months, 2)
+    assert.equal(p.ui.calendar.value.month, before.slice(0, 7))
+    assert.equal(p.ui.details.value.date, before)
+    assert.match(await p.html(), /· 昨天/)
+    p.dispose()
+  }
+})
+
+test('a teacher selection takes priority over a slow automatic refresh', async () => {
+  const pending = Promise.withResolvers()
+  let months = 0
+  const p = page(true, (url, options, id) => {
+    if (url.includes('/days/')) return reply(detail(id, url.match(/\d{4}-\d{2}-\d{2}/)[0]))
+    return ++months === 1 ? reply(calendar(id)) : pending.promise
+  })
+  await flush()
+  p.refreshClock()
+  await flush()
+  const request = p.calls.at(-1)
+  await p.ui.chooseDay('2026-10-26')
+  assert.ok(request.options.signal.aborted)
+  pending.resolve(reply(calendar('student-a')))
+  await flush()
+  assert.equal(p.ui.details.value.date, '2026-10-26')
+  assert.equal(p.ui.loading.value, false)
+  p.dispose()
+})
+
+test('teacher rechecks the month across Beijing midnight and stops if the server dates still disagree', async () => {
+  for (const stale of [false, true]) {
+    let months = 0
+    const p = page(true, (url, options, id) => {
+      if (url.includes('/days/')) return reply({ ...detail(id, '2026-10-27'), today: '2026-10-28' })
+      const data = calendar(id)
+      if (++months === 2 && !stale) {
+        data.today = '2026-10-28'
+        Object.assign(data.days[2], { state: 'pending', listenedMs: 0 })
+      }
+      return reply(data)
+    })
+    await flush()
+    assert.equal(months, 2)
+    if (stale) {
+      assert.ok(p.ui.error.value)
+      assert.equal(p.ui.details.value, null)
+    } else {
+      assert.equal(p.ui.details.value.today, p.ui.calendar.value.today)
+      assert.match(await p.html(), /10月27日 周二 · 昨天/)
+    }
+    p.dispose()
+  }
+})
+
+test('teacher can distinguish exactly ten minutes from a check-in just over the goal', async () => {
+  const p = page(true)
+  await flush()
+  assert.match(await p.html(), /10分0\.001秒/)
+  assert.match(await p.html(), /已达标/)
+  assert.equal(p.ui.goalLabel(600001), '10 分 0.001 秒')
+  Object.assign(p.ui.details.value, { listenedMs: 600000, completed: false })
+  assert.match(await p.html(), /10分0秒/)
+  assert.match(await p.html(), /未达标/)
+  p.dispose()
+})
+
+test('teacher retries the requested historical month and ignores repeated navigation while loading', async () => {
+  const pending = Promise.withResolvers()
+  let attempts = 0
+  const p = page(true, (url, options, id) => {
+    if (url.includes('/days/')) return reply(detail(id, url.split('/days/')[1].split('?')[0]))
+    const data = { ...calendar(id), trackingFrom: '2026-09-01' }
+    if (!url.includes('month=2026-09')) return reply(data)
+    if (++attempts === 1) return pending.promise
+    return reply({ ...data, month: '2026-09', days: [{ date: '2026-09-01', state: 'missed', listenedMs: 0, completed: false }] })
+  })
+  await flush()
+  p.ui.move(-1)
+  p.ui.move(-1)
+  assert.equal(attempts, 1)
+  pending.resolve(new Response(null, { status: 503 }))
+  await flush()
+  assert.ok(p.ui.error.value)
+  await p.ui.retryMonth()
+  await flush()
+  assert.equal(attempts, 2)
+  assert.equal(p.ui.details.value.date, '2026-09-01')
+  p.dispose()
+})
+
+test('teacher rejects a mismatched page, retries the same page and discards late details after changing students', async () => {
+  const pending = Promise.withResolvers()
+  let retries = 0
+  const p = page(true, (url, options, id) => {
+    if (!url.includes('/days/')) return reply(calendar(id))
+    if (url.includes('page=2') && ++retries > 1) return pending.promise
+    return reply({ ...detail(id, '2026-10-27'), totalCount: 52 })
+  })
+  await flush()
+  await p.ui.changePage(2)
+  await flush()
+  assert.ok(p.ui.detailError.value)
+  assert.equal(p.ui.details.value, null)
+  p.ui.changePage(p.ui.page.value)
+  p.ui.changePage(2)
+  assert.equal(retries, 2)
+  const request = p.calls.at(-1)
+  p.props.studentId = 'student-b'
+  await flush()
+  assert.ok(request.options.signal.aborted)
+  pending.resolve(reply({ ...detail('student-a', '2026-10-27'), page: 2 }))
+  await flush()
+  assert.equal(p.ui.details.value.studentId, 'student-b')
+  assert.equal(p.ui.page.value, 1)
+  p.dispose()
+})
+
+test('a new check-in replaces stale status while the background detail refresh is pending or failed', async () => {
+  let refreshed = false
+  const pending = Promise.withResolvers()
+  const p = page(true, (url, options, id) => {
+    if (url.includes('/days/')) return refreshed ? pending.promise
+      : reply({ ...detail(id, '2026-10-27'), listenedMs: 0, completed: false, totalCount: 0, items: [] })
+    const data = calendar(id)
+    if (!refreshed) Object.assign(data.days[1], { listenedMs: 0, completed: false, state: 'pending' })
+    return reply(data)
+  })
+  await flush()
+  assert.equal(p.ui.selectedStatus.value.text, '未达标')
+  refreshed = true
+  p.refreshClock()
+  await flush()
+  assert.equal(p.ui.detailLoading.value, true)
+  assert.equal(p.ui.details.value, null)
+  assert.equal(p.ui.selectedStatus.value.text, '已达标')
+  pending.resolve(new Response(null, { status: 503 }))
+  await flush()
+  assert.ok(p.ui.detailError.value)
+  assert.equal(p.ui.selectedStatus.value.text, '已达标')
+  p.dispose()
 })
 
 test('background calendar refresh preserves the selected daily detail page', async () => {
