@@ -967,6 +967,29 @@
       "providerResult": {
         "contractId": "ruoyu.study/exam-record/v1",
         "operation": "emenda_save_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
         "error": {
           "code": "untrusted_field",
           "severity": "error",
@@ -1321,6 +1344,29 @@
           "providerResult": {
             "contractId": "ruoyu.study/exam-record/v1",
             "operation": "emenda_save_exam_record",
+            "versions": {
+              "contract": {
+                "id": "ruoyu.study/exam-record/v1",
+                "version": 1
+              },
+              "documentFormat": {
+                "current": 1,
+                "supported": [
+                  1
+                ]
+              },
+              "ruleCatalog": {
+                "current": {
+                  "version": "2026-12-01",
+                  "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                }
+              },
+              "guidanceBundle": {
+                "name": "emenda-exam-records",
+                "version": "1.0.0",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+              }
+            },
             "stage": "part",
             "requestKey": "60000000-0000-4000-8000-000000000002",
             "part": 0,

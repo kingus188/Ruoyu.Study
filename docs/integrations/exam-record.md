@@ -112,11 +112,11 @@ Rollback runs in the reverse order: disable or remove gateway record admission f
 
 ### Input
 
-The closed payload has optional `view` (`summary`, `pages` or `questions`; default `summary`), optional `revision` (positive integer; omitted means the current revision) and optional `cursor` (opaque, only for `pages` and `questions`, and only together with `revision`). `summary` with `cursor` and any unknown member are rejected with `invalid_request`.
+The closed payload has optional `view` (`summary`, `pages` or `questions`; default `summary`), optional `revision` (positive integer; omitted means the current revision) and optional `cursor` (opaque, accepted only for `pages` and `questions` and only together with `revision`). `summary` with `cursor`, a `cursor` without `revision`, or any unknown member is rejected with `invalid_request`; a cursor that is malformed, foreign or bound to another revision than the request pins is rejected with `invalid_cursor`.
 
 ### Empty state
 
-For an authorized exam with no prior record, extraction job, extraction version or report, the response has `recordState: "empty"` and contains `contractId`, `operation`, `versions`, `evidenceBaseline` and `workPlan`. It has no `revision`, `coverage`, `outstanding` or `sourceDrift` and creates nothing. The empty response is the same for every `view`; no cursor applies.
+For an authorized exam with no prior record, extraction job, extraction version or report, the response has `recordState: "empty"` and contains `contractId`, `operation`, `versions`, `evidenceBaseline` and `workPlan` (an object whose `steps` member is the ordered array of optional capture steps, each with `order`, `operation`, optional `view` and `purpose`). It has no `revision`, `coverage`, `outstanding` or `sourceDrift` and creates nothing. The empty response is the same for every `view`; no cursor applies.
 
 ### Output
 
@@ -134,7 +134,7 @@ A `summary` response for an available record contains:
 | `coverage` | The four slices `pages`, `questions`, `answerAreas` and `evaluation` with `basis: "declared_inventory"`, each with `total`, `covered` and `gaps`. Totals equal the current declared containers; predecessor containers in history are never counted. |
 | `outstanding` | Array of pending evidence, unresolved alignment and coverage-gap descriptors, each with `kind`, scoped `pointer`, optional `containerRef`, `code` and `count`. |
 | `sourceDrift` | `state: "none"` or `"drift_detected"` with `changes[]`: `pageId`, `kind` (`source_version_changed`, `source_digest_changed`, `source_missing`), `recorded` and `current`. |
-| `workPlan` | Ordered optional steps for capture, each with `order`, `operation`, optional `view` and `purpose`. A plan is guidance only and never executes or grants anything. |
+| `workPlan` | Object whose `steps` member is the ordered array of optional capture steps, each with `order`, `operation`, optional `view` and `purpose`. A plan is guidance only and never executes or grants anything. |
 
 A `pages` or `questions` response has `recordState: "available"`, `view`, `revision`, `slice` and optional `nextCursor`. A question slice returns up to 20 question containers; a page slice returns up to 50 archive page descriptors. The service splits only at container boundaries, never truncates a container and never drops facts; `nextCursor` is omitted at the end.
 
@@ -298,7 +298,8 @@ A diagnostic is one JSON object:
 | --- | --- | --- | --- |
 | `record_unavailable` | error | wire | Safe denial for absent or revoked grant, missing learner link, out-of-scope exam or subject, or a missing record for a caller without access. Repair: none; retry only after authorization is restored. |
 | `untrusted_field` | error | wire | Banned identity key, service-owned field, inline binary or unknown member in a delta or payload. Repair: remove the field; trusted context supplies identity and provenance. |
-| `invalid_request` | error | wire | Malformed payload, duplicate property, missing required member, unknown member or invalid cursor/argument combination. Repair: send the closed shape. |
+| `invalid_request` | error | wire | Malformed payload, duplicate property, missing required member, unknown member or invalid argument combination. Repair: send the closed shape. |
+| `invalid_cursor` | error | wire | Cursor is malformed, foreign (issued for another caller, grant, operation, learner, exam, subject, view or query) or issued for a different revision than the request pins. Repair: restart the read with the pinned revision and the cursor returned for that read, or without a cursor. |
 | `request_too_large` | error | wire | Payload over 48,000 characters, serialized arguments over 60,000 bytes or HTTP message over 64 KiB. Repair: split into bounded question or page slices; use staged save for a large delta. |
 | `bounded_scope_required` | error | wire | Oversized preflight. Repair: submit bounded question slices; preview never stages or writes. |
 | `incompatible_contract` | error | wire | Unsupported operation or contract version, including mixed gateway/provider versions. Repair: update the client or descriptor; capability fails closed without exposing record state. |
