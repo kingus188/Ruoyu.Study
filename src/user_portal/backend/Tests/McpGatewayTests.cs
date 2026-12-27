@@ -26,9 +26,11 @@ public sealed class McpGatewayTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DeviceConsentIsSingleUseScopedAndRevocableAsync(bool teacherWithoutStudentAccess)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task DeviceConsentIsSingleUseScopedAndRevocableAsync(bool teacherWithoutStudentAccess, bool discovery)
     {
         using var directory = new TempDirectory();
         using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = "student-a", Name = "Learner A" }] };
@@ -40,7 +42,7 @@ public sealed class McpGatewayTests
                     { Content = JsonContent.Create(new { isTeacher = true, studentPortalEnabled = false }) });
         }
         using var signing = new EmendaBoundaryTests.SigningConfiguration();
-        using var upstream = new EmendaHandler();
+        using var upstream = new EmendaHandler(discovery);
         using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(new McpGrants(TimeProvider.System, directory.Path));
@@ -49,6 +51,7 @@ public sealed class McpGatewayTests
             services.AddHttpClient(McpAccessMiddleware.ClientName).ConfigurePrimaryHttpMessageHandler(() => upstream);
         }));
         factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["MistakeService:ApiKey"] = "fixture-key";
+        factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["Mcp:ProviderDiscovery"] = discovery.ToString();
         using var human = factory.CreateClient();
         using var agent = factory.CreateClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -103,8 +106,16 @@ public sealed class McpGatewayTests
         var listed = await client.ListToolsAsync(cancellationToken: ct);
         Assert.Equal(tools.Order(), listed.Select(t => t.Name).Order());
         Assert.All(listed, tool => Assert.DoesNotContain("studentId", tool.JsonSchema.ToString()));
+        var requests = upstream.Requests;
+        Assert.Equal(discovery, requests > 0);
         Assert.True((await client.CallToolAsync("list_mistakes", cancellationToken: ct)).IsError);
-        Assert.Equal(0, upstream.Requests);
+        if (discovery)
+        {
+            var injected = new Dictionary<string, object?> { ["studentId"] = "student-b" };
+            Assert.True((await client.CallToolAsync("mistake_summary", injected, cancellationToken: ct)).IsError);
+            Assert.True((await client.CallToolAsync("emenda_mistake_summary", cancellationToken: ct)).IsError);
+        }
+        Assert.Equal(requests, upstream.Requests);
         var summary = await client.CallToolAsync("mistake_summary", cancellationToken: ct);
         Assert.Equal("first", Assert.IsType<TextContentBlock>(Assert.Single(summary.Content)).Text);
         var item = Guid.NewGuid();
@@ -156,7 +167,7 @@ public sealed class McpGatewayTests
         public void Dispose() => Directory.Delete(Path, true);
     }
 
-    private sealed class EmendaHandler : HttpMessageHandler
+    private sealed class EmendaHandler(bool discovery) : HttpMessageHandler
     {
         public int Requests;
         public Guid ImageId { get; private set; }
@@ -170,22 +181,36 @@ public sealed class McpGatewayTests
             Assert.True(request.Headers.Contains("X-Emenda-Api-Key"));
             var assertion = new JwtSecurityTokenHandler().ReadJwtToken(request.Headers.GetValues("X-Emenda-Student-Assertion").Single());
             Assert.Equal("student-a", assertion.Subject);
-            Assert.Equal("mcp-read", assertion.Payload["purpose"]);
+            var operation = discovery ? request.Headers.GetValues("X-Emenda-Mcp-Operation").Single() : null;
+            Assert.Equal(discovery ? "mcp-read:" + operation : "mcp-read", assertion.Payload["purpose"]);
             Assert.Equal("/api/mcp", assertion.Payload["route"]);
             if (request.Method != HttpMethod.Post) return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
             var rpc = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
             if (!rpc.TryGetProperty("id", out var id)) return new HttpResponseMessage(HttpStatusCode.Accepted);
-            var parameters = rpc.GetProperty("params");
+            rpc.TryGetProperty("params", out var parameters);
             object result;
             if (rpc.GetProperty("method").GetString() == "initialize")
             {
                 result = new { protocolVersion = parameters.GetProperty("protocolVersion"), capabilities = new { tools = new { } },
                     serverInfo = new { name = "test-emenda", version = "1" } };
             }
+            else if (rpc.GetProperty("method").GetString() == "tools/list")
+            {
+                Assert.Equal("tools/list", operation);
+                var descriptor = JsonSerializer.Deserialize<JsonElement>(
+                    await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures/emenda.v1.json"), ct));
+                result = new
+                {
+                    tools = descriptor.GetProperty("operations").EnumerateArray().Select(o =>
+                        new { name = o.GetProperty("name"), inputSchema = o.GetProperty("inputSchema") }).ToArray(),
+                    _meta = new Dictionary<string, JsonElement> { [ProviderContract.MetadataKey] = descriptor }
+                };
+            }
             else
             {
                 Assert.Equal("tools/call", rpc.GetProperty("method").GetString());
                 var name = parameters.GetProperty("name").GetString();
+                if (discovery) Assert.Equal(name, operation);
                 if (name == "get_mistake_image")
                 {
                     var args = parameters.GetProperty("arguments");

@@ -28,6 +28,7 @@ internal sealed class ProviderContract
     public Uri Endpoint { get; }
     public string CredentialReference { get; }
     private readonly FrozenDictionary<string, Operation> approved;
+    public IEnumerable<string> Permissions => approved.Values.Select(t => t.Permission);
 
     public ProviderContract(string key, Uri endpoint, string credentialReference, string policy)
     {

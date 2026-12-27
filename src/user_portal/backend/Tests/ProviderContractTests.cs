@@ -11,7 +11,7 @@ public sealed class ProviderContractTests
     private static string Policy(string key) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", key + ".v1.json"));
 
-    private static ProviderContract Emenda() => new("emenda", Endpoint, "MistakeService:ApiKey", Policy("emenda"));
+    private static ProviderContract Emenda() => new("emenda", Endpoint, "EmendaService:ApiKey", Policy("emenda"));
 
     [Fact]
     public void LegacyGrantsRemainReadOnlyAndLocalNamesAreIsolated()
@@ -48,7 +48,7 @@ public sealed class ProviderContractTests
     public void RejectDuplicateKeysAndSharedCredentials()
     {
         var sample = new ProviderContract("sample", new Uri("https://sample.invalid/api/mcp"),
-            "mistakeservice:apikey", Policy("sample"));
+            "emendaservice:apikey", Policy("sample"));
         Assert.Throws<InvalidDataException>(() => ProviderContract.ValidateRegistry([Emenda(), sample]));
         Assert.Throws<InvalidDataException>(() => ProviderContract.ValidateRegistry([Emenda(), Emenda()]));
     }

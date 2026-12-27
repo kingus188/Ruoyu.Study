@@ -1,5 +1,6 @@
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 
 namespace WebApi.Mcp;
 
@@ -35,6 +36,14 @@ internal static class RuoyuMcp
     internal static void AddRuoyuMcp(this IServiceCollection services)
     {
         services.AddSingleton<McpGrants>();
+        services.AddSingleton<ProviderRouter>(sp =>
+        {
+            var providers = sp.GetServices<IReadProvider>().ToList();
+            var options = sp.GetRequiredService<EmendaServiceOptions>();
+            if (options.Enabled && options.CanUpload)
+                providers.Add(ActivatorUtilities.CreateInstance<EmendaReadProvider>(sp));
+            return new ProviderRouter(providers, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<ProviderRouter>>());
+        });
         services.AddHttpClient(McpAccessMiddleware.ClientName)
             .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
@@ -56,12 +65,31 @@ internal static class RuoyuMcp
                 }
                 return next(context, ct);
             }))
-            .WithRequestFilters(filters => filters.AddListToolsFilter(next => async (context, ct) =>
+            .WithRequestFilters(filters =>
             {
-                var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
-                var grant = http?.Features.Get<McpGrants.Grant>();
-                var result = await next(context, ct);
-                return new ListToolsResult { Tools = result.Tools.Where(t => grant?.Tools.Contains(t.Name) == true).ToList() };
-            }));
+                filters.AddListToolsFilter(next => async (context, ct) =>
+                {
+                    var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
+                    var grant = http?.Features.Get<McpGrants.Grant>();
+                    var result = await next(context, ct);
+                    if (Router(http) is { } router)
+                        return await router.ListAsync(Access(http), result.Tools, context.Params?.Cursor, ct);
+                    return new ListToolsResult { Tools = result.Tools.Where(t => grant?.Tools.Contains(t.Name) == true).ToList() };
+                });
+                filters.AddCallToolFilter(next => async (context, ct) =>
+                {
+                    var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
+                    if (Router(http) is { } router && context.Params is { } request)
+                        return await router.InvokeAsync(Access(http), request, ct);
+                    return await next(context, ct);
+                });
+            });
     }
+
+    private static ProviderRouter? Router(HttpContext? http) =>
+        http?.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("Mcp:ProviderDiscovery") == true
+            ? http.RequestServices.GetRequiredService<ProviderRouter>() : null;
+
+    private static ProviderAccess Access(HttpContext? http) =>
+        http?.Features.Get<ProviderAccess>() ?? throw new ModelContextProtocol.McpException("Access denied.");
 }

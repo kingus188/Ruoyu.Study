@@ -1,0 +1,167 @@
+using System.Collections.Frozen;
+using System.Diagnostics;
+using System.Text.Json;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+
+namespace WebApi.Mcp;
+
+internal sealed class ProviderRouter
+{
+    private sealed record Snapshot(DateTimeOffset Until, FrozenDictionary<string, ProviderContract.Route> Routes);
+    private sealed class Slot(IReadProvider provider)
+    {
+        internal readonly IReadProvider Provider = provider;
+        internal readonly SemaphoreSlim Gate = new(1, 1);
+        internal volatile Snapshot? Current;
+    }
+
+    private readonly Slot[] slots;
+    private readonly TimeProvider clock;
+    private readonly ILogger<ProviderRouter> log;
+
+    public ProviderRouter(IEnumerable<IReadProvider> providers, TimeProvider clock, ILogger<ProviderRouter> log)
+    {
+        this.clock = clock;
+        this.log = log;
+        slots = providers.Select(p => new Slot(p)).ToArray();
+        ProviderContract.ValidateRegistry(slots.Select(s => s.Provider.Contract));
+    }
+
+    private async Task<Snapshot?> LoadAsync(Slot slot, ProviderAccess access, CancellationToken ct)
+    {
+        if (slot.Current is { } cached && cached.Until > clock.GetUtcNow()) return cached;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(10));
+        var provider = slot.Provider;
+        try
+        {
+            await slot.Gate.WaitAsync(budget.Token);
+            try
+            {
+                if (slot.Current is { } fresh && fresh.Until > clock.GetUtcNow()) return fresh;
+                var result = await provider.DiscoverAsync(access, budget.Token);
+                var contract = provider.Contract;
+                var descriptor = result.Meta?[ProviderContract.MetadataKey]?.ToJsonString();
+                if (descriptor is null || descriptor.Length > 65536 || result.NextCursor != null)
+                    throw new InvalidDataException("Incomplete provider discovery.");
+                var routes = contract.Admit(contract.Endpoint, descriptor);
+                var actual = result.Tools.ToDictionary(t => t.Name, StringComparer.Ordinal);
+                if (actual.Count != routes.Count || routes.Values.Any(r =>
+                    !actual.TryGetValue(r.Tool.Name, out var t) || !JsonElement.DeepEquals(t.InputSchema, r.Tool.InputSchema)))
+                    throw new InvalidDataException("Discovery disagrees with the descriptor.");
+
+                // Only pinned local metadata enters a shared snapshot.
+                return slot.Current = new Snapshot(clock.GetUtcNow().AddMinutes(2), routes);
+            }
+            finally { slot.Gate.Release(); }
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            log.LogWarning("MCP {Trace} {Provider} discovery unavailable", access.CorrelationId, provider.Contract.Key);
+            return null;
+        }
+    }
+
+    public async Task<ListToolsResult> ListAsync(ProviderAccess access, IList<Tool> existing, string? cursor, CancellationToken ct)
+    {
+        if (cursor != null) throw new McpException("Expired catalog cursor.");
+        var grant = access.Grant;
+        var groups = await Task.WhenAll(slots.Where(s => s.Provider.Contract.Permissions.Any(grant.Tools.Contains))
+            .Select(async slot =>
+            {
+                var snapshot = await LoadAsync(slot, access, ct);
+                if (snapshot == null) return Array.Empty<Tool>();
+                try
+                {
+                    return snapshot.Routes.Values
+                        .Where(r => r.Tool.Effect == "read" && grant.Tools.Contains(r.Tool.Permission)
+                            && slot.Provider.Allows(access, r.Tool, null))
+                        .Select(r =>
+                        {
+                            var local = existing.FirstOrDefault(t => t.Name == r.Tool.Permission);
+                            return new Tool
+                            {
+                                Name = r.Tool.Permission, InputSchema = r.Tool.InputSchema,
+                                Description = local?.Description, Annotations = local?.Annotations
+                            };
+                        }).ToArray();
+                }
+                catch (Exception) when (!ct.IsCancellationRequested)
+                {
+                    log.LogWarning("MCP {Trace} {Provider} visibility unavailable", access.CorrelationId, slot.Provider.Contract.Key);
+                    return Array.Empty<Tool>();
+                }
+            }));
+        if (!await access.StillGrantedAsync(ct)) throw new McpException("Access denied.");
+        return new ListToolsResult { Tools = groups.SelectMany(g => g).OrderBy(t => t.Name, StringComparer.Ordinal).ToList() };
+    }
+
+    public async Task<CallToolResult> InvokeAsync(ProviderAccess access, CallToolRequestParams request, CancellationToken ct)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var name = request.Name;
+        var slot = slots.SingleOrDefault(s => s.Provider.Contract.Permissions.Contains(name, StringComparer.Ordinal));
+        var outcome = "denied";
+        try
+        {
+            if (slot == null || !access.Grant.Tools.Contains(name)) return Failure("Tool access denied.");
+            var snapshot = await LoadAsync(slot, access, ct);
+            if (snapshot == null)
+            {
+                outcome = "unavailable";
+                return Failure("Provider unavailable.");
+            }
+            var args = request.Arguments ?? new Dictionary<string, JsonElement>();
+            if (!snapshot.Routes.TryGetValue(name, out var route) || route.Tool.Effect != "read" ||
+                !ValidInput(route.Tool, args) || !slot.Provider.Allows(access, route.Tool, args) ||
+                !await access.StillGrantedAsync(ct) || snapshot.Until <= clock.GetUtcNow())
+                return Failure("Tool access denied.");
+
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            budget.CancelAfter(TimeSpan.FromSeconds(route.Tool.TimeoutSeconds));
+            var result = await slot.Provider.CallAsync(access, route.Tool, args, budget.Token);
+            budget.Token.ThrowIfCancellationRequested();
+            if (!await access.StillGrantedAsync(ct)) return Failure("Tool access denied.");
+            outcome = result.IsError == true ? "failed" : "ok";
+            return result.IsError == true ? Failure("Provider rejected the request.") : result;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            outcome = "unavailable";
+            return Failure("Provider unavailable.");
+        }
+        finally
+        {
+            log.LogInformation("MCP {Trace} grant {Grant} provider {Provider} operation {Operation} v1 {Outcome} {ElapsedMs}ms",
+                access.CorrelationId, access.Grant.Id, slot?.Provider.Contract.Key ?? "unknown",
+                slot == null ? "unknown" : name, outcome, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+    }
+
+    private static CallToolResult Failure(string message) =>
+        new() { IsError = true, Content = [new TextContentBlock { Text = message }] };
+
+    // v1 readers only admit closed, flat inputs with UUIDs and bounded or nullable integers.
+    private static bool ValidInput(ProviderContract.Operation operation, IDictionary<string, JsonElement> args)
+    {
+        var schema = operation.InputSchema;
+        if (JsonSerializer.SerializeToUtf8Bytes(args).Length > operation.MaxRequestBytes ||
+            schema.GetProperty("required").EnumerateArray().Any(k => !args.ContainsKey(k.GetString()!))) return false;
+        var fields = schema.GetProperty("properties");
+        foreach (var (key, value) in args)
+        {
+            if (!fields.TryGetProperty(key, out var field)) return false;
+            var types = field.GetProperty("type");
+            bool HasType(string type) => types.ValueKind == JsonValueKind.Array
+                ? types.EnumerateArray().Any(t => t.ValueEquals(type)) : types.ValueEquals(type);
+            if (value.ValueKind == JsonValueKind.Null && HasType("null")) continue;
+            if (value.ValueKind == JsonValueKind.String && HasType("string") &&
+                field.GetProperty("format").ValueEquals("uuid") && value.TryGetGuid(out _)) continue;
+            if (!HasType("integer") || value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number) ||
+                (field.TryGetProperty("minimum", out var min) && number < min.GetInt32()) ||
+                (field.TryGetProperty("maximum", out var max) && number > max.GetInt32())) return false;
+        }
+        return true;
+    }
+}
