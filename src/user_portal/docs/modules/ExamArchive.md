@@ -45,3 +45,7 @@ The exam detail opens the confirmed mistake list with its exam ID. `GET /api/mis
 For offline grading, see [manually reviewed exam images](../../../../docs/release-and-deployment.md#manually-reviewed-exam-images) for preflight checks and verification of the review links.
 
 Deploy Emenda with schema 43, mistake-http-v15 and emenda-extraction-v26 first. Upgrade both portal APIs before their web clients. Existing papers require no re-upload or annotation backfill. Follow the [staged rollout](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#exact-page-checks). Back up the database and private bucket together. Audit and recover historical worksheets with Emenda before switching to this portal API and web app. Keep the configured service URL, API key, caller and student assertion signer. Each public page upload uses ordinary API ingress and has a 15 MiB cap.
+
+## Published reports and corrections
+
+The [report and correction routes](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#exam-report-and-corrections-routes) require current student association and a classified exam. Families can read published revisions, publication history and confirmed corrections scoped to one exam. Draft, preview and publish routes exist only on the teacher portal. The existing extraction result remains at `/analysis`.

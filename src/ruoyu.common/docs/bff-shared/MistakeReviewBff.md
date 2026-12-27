@@ -95,3 +95,19 @@ The collection responses use no-store. Teacher routes omit job IDs and analysis 
 Configure the Teacher Portal’s own enabled [Emenda client and trusted assertion signer](EmendaExtraction.md) for exam reads and annotation writes. `src/teacher_portal/start-api.sh` takes `TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE`, `TEACHER_EMENDA_STUDENT_ASSERTION_ISSUER`, `TEACHER_EMENDA_STUDENT_ASSERTION_AUDIENCE` and `TEACHER_EMENDA_CALLER_NAME`. The caller must match its Emenda API key and public-key registration. Missing signing configuration leaves exam reads unavailable. Existing mistake reads can still run independently.
 
 Run the Teacher Portal solution tests and, with both portals built, `node tests/frontend/exam-archive.browser.cjs` and `node --test tests/frontend/teacher-exam-archive.browser.cjs`. The browser fixtures use synthetic data. Check the caller-bound signer against the paired service when deploying.
+
+## Exam report and corrections routes
+
+Both portals use `/api/students/{student:guid}/exams/{id:guid}`. Every request checks current learner mapping and reloads the exact paper. Teacher requests additionally require current staff membership, an assigned subject and a canonical authenticated account for signing. No subject or actor from the browser selects access. All responses use no-store.
+
+| Suffix | Method | Access and response |
+| --- | --- | --- |
+| `/report/published?revision=N` | GET | Both. Omit revision for current. Returns publication metadata including stale, the safe document, visible sources and profile. |
+| `/report/history` | GET | Both. Authorized publication entries in descending order. |
+| `/corrections?page=N` | GET | Both. One-based page of 20 confirmed items, examId, pageMeta and hasMore. Each item contains id, statement, studentAnswer, referenceAnswer and explanation. |
+| `/report/draft?revision=N` | GET | Teacher. Returns number, body, formatVersion and subject. Omit revision for the latest. |
+| `/report/draft` | PUT | Teacher. Send expectedRevision (zero for creation), requestKey (UUID), formatVersion (1), body and reason. Returns the saved revision. |
+| `/report/preview` | GET | Teacher. Resolves the latest saved draft and returns revision, published (absent for the first publication), fingerprint, document, sources and profile. |
+| `/report/publish` | POST | Teacher. Send expectedRevision, nullable expectedPublished, fingerprint and requestKey from the explicit publish operation. Returns revision, publishedAt and fingerprint. |
+
+Responses have a success flag and data. Preserve local text on 409, use currentRevision when supplied and reload before retrying with new content. Use the identical body and key to retry a lost response. A 422 may carry line and column. Stop on 403 or 404 and clear inaccessible content. Malformed responses produce 502. Unavailable or incompatible report providers produce 503. A missing or mismatched exam filter produces 503 with `EXAM_FILTER_UNSUPPORTED`. Never fall back to subject-wide results. See the [transport requirements](MistakeBff.HttpClients.md#exam-reports).

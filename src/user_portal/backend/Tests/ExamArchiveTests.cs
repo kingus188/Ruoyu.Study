@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Moq;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
@@ -10,6 +12,49 @@ namespace WebApi.Tests;
 [Collection("AI Tutor environment")]
 public sealed class ExamArchiveTests
 {
+    [Fact]
+    public async Task FamiliesCanOnlyReadPublishedRevisionsOfCurrentlyLinkedPapers()
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid();
+        var exam = Guid.NewGuid();
+        var root = $"/api/students/{student}/exams/{exam}";
+        var path = root + "/report/";
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path + "published")).StatusCode);
+        Assert.Empty(factory.Emenda.Invocations);
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
+        int? subject = 3;
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, $"exams/{exam}", null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new EmendaCollectionResponse(JsonSerializer.SerializeToUtf8Bytes(new { data = new { id = exam, subject } }), "application/json"));
+        var read = new ExamReportCall(student, exam, 3, null, ExamReportAction.Published, 2);
+        factory.Emenda.Setup(c => c.ReportAsync(read, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse("""{"data":{"publication":{"revision":2}}}"""u8.ToArray(), "application/json"));
+        var report = await client.GetAsync(path + "published?revision=2&teacher=spoofed");
+        report.EnsureSuccessStatusCode();
+        Assert.True(report.Headers.CacheControl?.NoStore);
+        Assert.Contains("publication", await report.Content.ReadAsStringAsync());
+        var history = read with { Action = ExamReportAction.History, Revision = null };
+        foreach (var code in new[] { "EMENDA_UNAVAILABLE", "EXAM_REPORT_UNSUPPORTED" })
+        {
+            factory.Emenda.Setup(c => c.ReportAsync(history, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new EmendaFailureException(503, code));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(path + "history")).StatusCode);
+        }
+        foreach (var action in new[] { "draft", "preview" })
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path + action)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(path + "publish", new { })).StatusCode);
+        factory.Mistakes.Setup(c => c.GetMistakeItemListAsync(student.ToString(), 3, 0, MistakeReviewStatus.Confirmed,
+            1, 20, It.IsAny<CancellationToken>(), exam)).ReturnsAsync(new MistakeItemPageResult { ExamId = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(root + "/corrections")).StatusCode);
+        subject = null;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path + "published?revision=2")).StatusCode);
+        factory.Students.Clear();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path + "history")).StatusCode);
+        factory.Emenda.Verify(c => c.ReportAsync(It.IsAny<ExamReportCall>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
     [Fact]
     public async Task AnnotationsAreReadOnlyAndRequireStudentMapping()
     {

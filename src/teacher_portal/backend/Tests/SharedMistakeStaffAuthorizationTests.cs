@@ -43,6 +43,13 @@ public sealed class SharedMistakeStaffAuthorizationTests
         ("GET", $"{Exams}/{ItemId}/pages/1/annotation"),
         ("PUT", $"{Exams}/{ItemId}/pages/1/annotation"),
         ("GET", $"{Exams}/{ItemId}/annotations/summary"),
+        ("GET", $"{Exams}/{ItemId}/corrections"),
+        ("GET", $"{Exams}/{ItemId}/report/published"),
+        ("GET", $"{Exams}/{ItemId}/report/history"),
+        ("GET", $"{Exams}/{ItemId}/report/draft"),
+        ("PUT", $"{Exams}/{ItemId}/report/draft"),
+        ("GET", $"{Exams}/{ItemId}/report/preview"),
+        ("POST", $"{Exams}/{ItemId}/report/publish"),
         // MistakeReviewBff.Shared MistakeReviewController
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
@@ -393,6 +400,89 @@ public sealed class SharedMistakeStaffAuthorizationTests
         Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(path, edit)).StatusCode);
         subject = 1;
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync(path, edit)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReportUsesCurrentTeacherMappingSubjectAndDraftVersion()
+    {
+        using var factory = new StaffFactory();
+        var teacher = Guid.NewGuid();
+        var actor = teacher.ToString();
+        factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId(actor, [2]);
+        using var client = factory.CreateClient(Token(actor, "teacher"));
+        var student = Guid.Parse(Exams.Split('/')[3]);
+        var mapping = new StudentsByAccountResult();
+        factory.Student.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync(actor, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(mapping);
+        var path = $"{Exams}/{ItemId}/report/";
+        var edit = new ExamDraftEdit(1, Guid.NewGuid(), 1, "Text", "Reason");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(path + "draft", edit)).StatusCode);
+        Assert.Empty(factory.Emenda.Invocations);
+        mapping.Students.Add(new() { Id = student.ToString() });
+        int? current = 2;
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, $"exams/{ItemId}", null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new EmendaCollectionResponse(JsonSerializer.SerializeToUtf8Bytes(new { data = new { id = ItemId, subject = current } }), "application/json"));
+        var save = new ExamReportCall(student, Guid.Parse(ItemId), 2, teacher, ExamReportAction.Save, Edit: edit);
+        factory.Emenda.Setup(c => c.ReportAsync(save, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse("""{"currentRevision":4}"""u8.ToArray(), "application/json", 409));
+        var conflict = await client.PutAsJsonAsync(path + "draft", edit);
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.Contains("currentRevision", await conflict.Content.ReadAsStringAsync());
+        var preview = save with { Action = ExamReportAction.Preview, Edit = null };
+        factory.Emenda.Setup(c => c.ReportAsync(preview, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new EmendaFailureException(503, "EXAM_REPORT_UNSUPPORTED"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(path + "preview")).StatusCode);
+        var publish = new ExamPublish(4, null, new string('f', 64), Guid.NewGuid());
+        var publication = save with { Action = ExamReportAction.Publish, Edit = null, Publication = publish };
+        factory.Emenda.Setup(c => c.ReportAsync(publication,
+            It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaCollectionResponse("{}"u8.ToArray(), "application/json"));
+        (await client.PostAsJsonAsync(path + "publish", publish)).EnsureSuccessStatusCode();
+        current = 3;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(path + "publish", publish)).StatusCode);
+        current = null;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path + "published")).StatusCode);
+        mapping.Students.Clear();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path + "history")).StatusCode);
+        factory.Emenda.Verify(c => c.ReportAsync(It.IsAny<ExamReportCall>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Fact]
+    public async Task ExamCorrectionsUseExactFilterForEachPageAndOmitPrivateFields()
+    {
+        using var factory = new StaffFactory();
+        var actor = Guid.NewGuid().ToString();
+        factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId(actor, [2]);
+        using var client = factory.CreateClient(Token(actor, "teacher"));
+        var student = Guid.Parse(Exams.Split('/')[3]);
+        var mapping = new StudentsByAccountResult();
+        mapping.Students.Add(new() { Id = student.ToString() });
+        factory.Student.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync(actor, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(mapping);
+        var first = Guid.Parse(ItemId);
+        var second = Guid.NewGuid();
+        foreach (var exam in new[] { first, second })
+        {
+            factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, $"exams/{exam}", null, false, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new EmendaCollectionResponse(JsonSerializer.SerializeToUtf8Bytes(new { data = new { id = exam, subject = 2 } }), "application/json"));
+            var result = new MistakeItemPageResult
+            {
+                ExamId = exam, PageMeta = new() { Page = 2, Size = 20, TotalCount = 21, TotalPages = 2 },
+                Items = [new() { StudentId = student.ToString(), Subject = 2, ReviewStatus = MistakeReviewStatus.Confirmed,
+                    Id = Guid.NewGuid().ToString(), SourceUploadId = "private-job", Content = new()
+                    { Statement = exam == first ? "first paper" : "second paper", Evidence = "private-evidence" } }]
+            };
+            factory.Mistake.Setup(c => c.GetMistakeItemListAsync(student.ToString(), 2, 0, MistakeReviewStatus.Confirmed, 2, 20,
+                It.IsAny<CancellationToken>(), exam)).ReturnsAsync(result);
+            var path = $"{Exams}/{exam}/corrections?page=2";
+            var body = await client.GetStringAsync(path);
+            Assert.Contains(exam == first ? "first paper" : "second paper", body);
+            Assert.DoesNotContain("private-", body);
+            Assert.Contains("\"hasMore\":false", body);
+            result.Items[0].ReviewStatus = MistakeReviewStatus.PendingReview;
+            Assert.Equal(HttpStatusCode.BadGateway, (await client.GetAsync(path)).StatusCode);
+            result.ExamId = exam == first ? second : null;
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(path)).StatusCode);
+        }
     }
 
     private static HttpRequestMessage Request(string method, string path)
