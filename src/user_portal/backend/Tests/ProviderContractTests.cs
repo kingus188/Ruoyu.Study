@@ -36,10 +36,20 @@ public sealed class ProviderContractTests
     [Fact]
     public void RejectShadowingEvenWhenEmendaIsOffline()
     {
-        var shadow = Policy("sample").Replace("sample_get_mistake", "get_mistake")
-            .Replace("sample", "get").Replace("\"name\": \"get_mistake\"", "\"name\": \"mistake\"");
-        var provider = new ProviderContract("get", Endpoint, "Other:Key", shadow);
-        Assert.Throws<InvalidDataException>(() => ProviderContract.ValidateRegistry([provider]));
+        var shadow = JsonNode.Parse(Policy("sample"))!;
+        shadow["provider"] = "get";
+        var tool = shadow["operations"]![0]!;
+        tool["name"] = "mistake";
+        tool["permission"] = "get_mistake";
+        Assert.Throws<InvalidDataException>(() => new ProviderContract("get", Endpoint, "Other:Key", shadow.ToJsonString()));
+    }
+
+    [Fact]
+    public void RejectDuplicateKeysAndSharedCredentials()
+    {
+        var sample = new ProviderContract("sample", new Uri("https://sample.invalid/api/mcp"),
+            "mistakeservice:apikey", Policy("sample"));
+        Assert.Throws<InvalidDataException>(() => ProviderContract.ValidateRegistry([Emenda(), sample]));
         Assert.Throws<InvalidDataException>(() => ProviderContract.ValidateRegistry([Emenda(), Emenda()]));
     }
 

@@ -46,6 +46,7 @@ internal sealed class ProviderContract
             bool legacy = Key == "emenda" && EmendaTools.Names.Contains(tool.Name);
             if (!Regex.IsMatch(tool.Name, @"\A[a-z][a-z0-9_]{0,62}\z") ||
                 tool.Permission != (legacy ? tool.Name : Key + "_" + tool.Name) ||
+                (!legacy && EmendaTools.Names.Contains(tool.Permission)) ||
                 tool.Version != 1 || tool.Effect is not ("read" or "write") ||
                 (legacy && tool.Effect != "read") ||
                 tool.MaxRequestBytes is < 1 or > 65536 || tool.TimeoutSeconds is < 1 or > 45 ||
@@ -75,7 +76,7 @@ internal sealed class ProviderContract
 
     public FrozenDictionary<string, Route> Admit(Uri responseUri, string descriptor)
     {
-        if (responseUri.AbsoluteUri != Endpoint.AbsoluteUri)
+        if (!responseUri.IsAbsoluteUri || responseUri.AbsoluteUri != Endpoint.AbsoluteUri)
             throw new InvalidDataException("Unexpected provider destination.");
 
         var routes = new Dictionary<string, Route>(StringComparer.Ordinal);
@@ -98,8 +99,7 @@ internal sealed class ProviderContract
         foreach (var provider in providers)
         {
             if (!keys.Add(provider.Key) || !credentials.Add(provider.CredentialReference) ||
-                provider.approved.Values.Any(t =>
-                    (EmendaTools.Names.Contains(t.Permission) && provider.Key != "emenda") || !names.Add(t.Permission)))
+                provider.approved.Values.Any(t => !names.Add(t.Permission)))
                 throw new InvalidDataException("Ambiguous provider registration.");
         }
     }
