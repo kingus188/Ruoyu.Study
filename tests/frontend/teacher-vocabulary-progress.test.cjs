@@ -22,7 +22,7 @@ function harness({realEnums=false,realLogin=false}={}){
       if (name === '@shared/components/practice/practice') return {}
       if(name==='@shared/utils/url')return {apiUrl:u=>u,resolveImageUrl:u=>u}
   if(name==='@shared/utils/login')return realLogin?load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/utils/login.ts','utf8')):{requestLogin:async()=>{throw new Error('Unused login')},endBrowserSession:()=>undefined}
-  if(name==='@shared/utils/browserChannel'||name==='@shared/utils/portalSwitch'||name==='@shared/utils/sessionRefresh'){if(!cache.has(name))cache.set(name,load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/'+name.slice(8)+'.ts','utf8')));return cache.get(name)}
+  if(name==='@shared/utils/studentDisplay'||name==='@shared/utils/browserChannel'||name==='@shared/utils/portalSwitch'||name==='@shared/utils/sessionRefresh'){if(!cache.has(name))cache.set(name,load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/'+name.slice(8)+'.ts','utf8')));return cache.get(name)}
   if(name==='@shared/composables/useStudentContext')return {STUDENT_CONTEXT_KEY:'fixture'}
   if(name==='@shared/composables/useToast')return {useToast:()=>({showToast:(...args)=>toasts.push(args)})}
   if(name==='@shared/utils/record')return {formatTime:()=>'',getSubjectClass:()=>''}

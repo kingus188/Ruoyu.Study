@@ -1,5 +1,5 @@
 <template>
-  <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :style="{ '--portal-scrollbar-lane': `${scrollbarLane}px` }" :inert="menuOpen || !!switchTarget || immersive">
+  <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :style="{ '--portal-scrollbar-lane': `${scrollbarLane}px` }" :inert="menuOpen || studentMenuOpen || !!switchTarget || immersive">
     <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed && paper }" aria-label="主导航">
       <div class="rail-head">
         <button class="rail-brand" type="button" :aria-label="railCollapsed || rizhi ? '若愚智库' : undefined" @click="$emit('select', homeTab)">
@@ -71,7 +71,10 @@
           v-if="isAuthenticated && !hideStudentSwitch"
           type="button"
           class="student-switch"
+          :class="{ disambiguated: String(studentSub).includes(' · ') }"
           aria-haspopup="dialog"
+          :aria-description="studentSub ? String(studentSub) : undefined"
+          :title="studentName ? [studentName, studentSub, '切换学生'].filter(Boolean).join(' · ') : '选择学生'"
           :aria-expanded="studentMenuOpen"
           :aria-controls="studentMenuOpen ? 'portal-student-menu' : undefined"
           :aria-label="studentName ? `当前学生 ${studentName}` : '选择学生'"
@@ -79,7 +82,7 @@
         >
           <span class="student-avatar">{{ studentInitial }}</span>
           <span class="student-copy">
-            <b :title="studentName">{{ studentName || '未选择学生' }}</b>
+            <b>{{ studentName || '未选择学生' }}</b>
             <small>{{ studentName ? studentSub || '年级未设置' : '选择学生后开始' }}</small>
           </span>
           <svg v-if="canSwitch" class="menu-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -516,6 +519,15 @@ const icons: Record<string, string> = {
   white-space: nowrap;
   font-size: 11px;
   color: var(--color-text-secondary);
+}
+
+.disambiguated .student-copy small {
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 430px) {
+  .disambiguated .student-avatar { display: none; }
 }
 
 .menu-chevron {
@@ -1208,7 +1220,6 @@ const icons: Record<string, string> = {
   font-weight: 700;
 }
 
-:root[data-skin="rizhi"] .student-avatar,
 :root[data-skin="rizhi"] .account-avatar {
   background: var(--color-brand);
   color: #fff;
@@ -1410,7 +1421,6 @@ const icons: Record<string, string> = {
 /* The student's name stands where the brand would: the brand gives way on a phone. */
 :root[data-skin="mingchuang"] .topbar-brand:has(+ .student-switch) { display: none; }
 
-:root[data-skin="mingchuang"] .student-avatar,
 :root[data-skin="mingchuang"] .account-avatar {
   background: var(--color-brand);
   color: #fff;
@@ -1497,7 +1507,7 @@ const icons: Record<string, string> = {
   :root[data-skin="mingchuang"] .student-avatar { width: 30px; height: 30px; font-size: 13px; }
   :root[data-skin="mingchuang"] .student-copy { flex-direction: row; align-items: baseline; gap: 6px; }
   :root[data-skin="mingchuang"] .student-copy b { font-size: 13.5px; }
-  :root[data-skin="mingchuang"] .student-copy small { margin: 0; font-size: 12.5px; color: inherit; opacity: 0.72; }
+  :root[data-skin="mingchuang"] .student-copy small { flex: none; margin: 0; font-size: 12.5px; color: inherit; }
   :root[data-skin="mingchuang"] .student-switch .menu-chevron { color: inherit; }
 
   /* The sidebar's account card opens the account menu on a desktop. */

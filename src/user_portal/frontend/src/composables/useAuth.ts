@@ -5,7 +5,7 @@ import { ref, provide, computed } from 'vue'
 import { endBrowserSession, requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
 import type { Student, UserInfo, LoginCredentials, LoginResponse, JwtPayload, PendingAction } from '@/types'
-import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
+import { saveStudentDefault, STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
 import { sendWithSession, usableAccessToken } from '@shared/utils/sessionRefresh'
 
 const isLoggedIn = ref(false)
@@ -114,42 +114,6 @@ const initSelectedStudent = () => {
   defaultStudentId.value = null
 }
 
-const setDefaultStudent = async (studentId: string | null) => {
-  if (studentId) {
-    const prevId = defaultStudentId.value
-    defaultStudentId.value = studentId
-
-    const student = students.value.find(s => s.id === studentId)
-    if (student) {
-      students.value.forEach(s => { s.isDefault = s.id === studentId })
-    }
-
-    try {
-      const token = authToken.value || localStorage.getItem('authToken')
-      const response = await fetch('/api/student/set-default', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ studentId })
-      })
-
-      const data = await response.json()
-
-      if (!data.success) {
-        defaultStudentId.value = prevId
-        students.value.forEach(s => { s.isDefault = s.id === prevId })
-      }
-    } catch {
-      defaultStudentId.value = prevId
-      students.value.forEach(s => { s.isDefault = s.id === prevId })
-    }
-  } else {
-    defaultStudentId.value = null
-  }
-}
-
 // Fetch does not expose upload progress. This transport is used only for worksheet admission.
 function sendWorksheetPage(url: string, body: Blob, headers: Record<string, string>,
   signal: AbortSignal | null | undefined, progress: (percent: number) => void): Promise<Response> {
@@ -172,6 +136,13 @@ function sendWorksheetPage(url: string, body: Blob, headers: Record<string, stri
     signal?.addEventListener('abort', abort, { once: true })
     xhr.send(body)
   })
+}
+
+function clearStudentContext() {
+  showStudentSelector.value = false
+  students.value = []
+  selectedStudent.value = null
+  defaultStudentId.value = null
 }
 
 export function useAuth() {
@@ -222,10 +193,8 @@ export function useAuth() {
     isLoggedIn.value = false
     userInfo.value = null
     authToken.value = null
-    students.value = []
+    clearStudentContext()
     hasStudent.value = true
-    selectedStudent.value = null
-    defaultStudentId.value = null
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('authToken')
     localStorage.removeItem('userRefreshToken')
@@ -246,7 +215,9 @@ export function useAuth() {
   const selectStudent = (student: Student) => {
     selectedStudent.value = student
     if (student && student.id) {
-      localStorage.setItem(LAST_SELECTED_STUDENT_KEY, student.id)
+      try {
+        localStorage.setItem(LAST_SELECTED_STUDENT_KEY, student.id)
+      } catch { /* Storage can be unavailable even when the selection is valid. */ }
     }
   }
 
@@ -266,6 +237,7 @@ export function useAuth() {
     renewed: token => { authToken.value = token },
     expired: () => {
       isLoggedIn.value = false
+      clearStudentContext()
       authToken.value = null
       localStorage.removeItem('authToken')
       localStorage.removeItem('userRefreshToken')
@@ -350,7 +322,7 @@ export function useAuth() {
         authToken.value = null
         isLoggedIn.value = false
         userInfo.value = null
-        students.value = []
+        clearStudentContext()
       },
     }
     let token: string
@@ -400,6 +372,18 @@ export function useAuth() {
       if (generation === sessionGeneration && isLoggedIn.value && studentLanding.value === 'checking')
         studentLanding.value = 'lookupFailed'
     }
+  }
+
+  const setDefaultStudent = async (studentId: string | null) => {
+    const generation = sessionGeneration
+    const account = userInfo.value?.userId
+    const isCurrent = () => isLoggedIn.value && generation === sessionGeneration && account === userInfo.value?.userId
+    if (!isCurrent()) return false
+    const saved = await saveStudentDefault(studentId, students, defaultStudentId, isCurrent, apiFetch)
+    if (saved && isCurrent()) {
+      try { saveUserData() } catch { /* An unavailable cache does not undo the server update. */ }
+    }
+    return saved
   }
 
   // provide StudentContext for StudentSelector and RecordDetail
