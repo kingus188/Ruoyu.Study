@@ -40,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { EmendaFetcher } from '../../types/emenda'
 import type { CorrectionPage, ExamCorrection, Publication, PublishedReport } from '../../types/examReport'
 import { reportApi, ReportFailure, reportMessage } from '../../utils/examReport'
@@ -59,6 +59,10 @@ const more = ref(false)
 const editing = ref(false)
 const started = ref(false)
 const editor = ref<InstanceType<typeof ExamReportEditor>>()
+defineExpose({
+  dirty: computed(() => editor.value?.dirty),
+  writing: computed(() => editor.value?.busy),
+})
 const loading = ref(false)
 const error = ref('')
 let page = 0

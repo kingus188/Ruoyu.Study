@@ -43,7 +43,7 @@
     </div>
     <template v-if="selected">
       <div class="topline">
-        <button class="back ip-back" type="button" :disabled="busy" @click="back">返回试卷列表</button>
+        <button class="back ip-back" type="button" :disabled="busy || reportPane?.writing" @click="requestBack">返回试卷列表</button>
         <slot name="actions" />
       </div>
       <header class="heading">
@@ -81,10 +81,12 @@
         <aside v-if="$slots.side" class="detail-side"><slot name="side" /></aside>
       </div>
       <div v-show="section === 0"><slot name="below" /></div>
-      <ExamReport v-if="visited && selected.subject" v-show="section !== 0" :key="selected.id + ':' + selected.subject"
+      <ExamReport v-if="visited && selected.subject" ref="reportPane" v-show="section !== 0" :key="selected.id + ':' + selected.subject"
         :path="base + '/' + selected.id" :fetcher="fetcher" :teacher="!!teacherSubjects" :section="section"
         :page-count="selected.pageCount" @page="showPage" @denied="clearTeacherArchive" />
       </div>
+      <ConfirmDialog :visible="discard" title="放弃未保存的修改？" description="返回列表后，当前修改将丢失。已保存的版本会保留。"
+        confirm-text="放弃并返回" cancel-text="继续编辑" @confirm="back" @cancel="discard = false" />
     </template>
   </section>
 </template>
@@ -93,6 +95,7 @@
 import EmptyState from './EmptyState.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeMount, onBeforeUnmount, ref, watch } from 'vue'
 import SkeletonCard from '../common/SkeletonCard.vue'
+import ConfirmDialog from '../common/ConfirmDialog.vue'
 import ExamCover from './ExamCover.vue'
 import TeacherExamScore from './TeacherExamScore.vue'
 import ExamGallery from './ExamGallery.vue'
@@ -110,6 +113,8 @@ const props = defineProps<{
 }>()
 const selected = defineModel<Exam | null>({ default: null })
 const ExamReport = defineAsyncComponent(() => import('./ExamReport.vue'))
+const reportPane = ref<InstanceType<typeof ExamReport>>()
+const discard = ref(false)
 const gallery = ref<InstanceType<typeof ExamGallery>>()
 const paperIndex = ref(0)
 const sections = ['原卷与批注', '试卷分析', '关联错题']
@@ -118,6 +123,7 @@ const visited = ref(false)
 watch(() => [selected.value?.id, selected.value?.subject] as const, (now, old) => {
   if (now[0] === old[0] && now[1] === old[1]) return
   if (now[0] !== old[0]) paperIndex.value = 0
+  discard.value = false
   section.value = 0
   visited.value = false
 })
@@ -246,6 +252,10 @@ function applyScores(id: string, values: ExamScore) {
   Object.assign(selected.value, values)
   const row = rows.value.find(item => item.id === id)
   if (row) Object.assign(row, values)
+}
+function requestBack() {
+  if (reportPane.value?.dirty) discard.value = true
+  else back()
 }
 function back() {
   selected.value = null

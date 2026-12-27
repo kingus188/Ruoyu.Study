@@ -193,7 +193,7 @@ onMounted(async () => {
   if (ready.value && !signal.aborted) await loadItems()
 })
 onBeforeUnmount(() => { controller.abort(); window.removeEventListener('beforeunload', leaving) })
-defineExpose({ recheck })
+defineExpose({ recheck, dirty, busy })
 </script>
 
 <style scoped>
