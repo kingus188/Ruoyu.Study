@@ -7,7 +7,8 @@ namespace WebApi.Mcp;
 
 internal sealed class SkillPackage
 {
-    internal sealed record Policy(string Provider, string Name, string Version, string Digest, string[] Required)
+    internal sealed record Policy(string Provider, string Name, string Version, string Digest, string[] Required,
+        string[]? Optional = null)
     {
         public string Root => $"skill://{Provider}/{Name}/";
         public string Manifest => Root + "manifest.json?sha256=" + Digest;

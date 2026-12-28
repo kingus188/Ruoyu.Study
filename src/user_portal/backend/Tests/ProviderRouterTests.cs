@@ -81,6 +81,32 @@ public sealed class ProviderRouterTests
     };
 
     [Fact]
+    public void ScopedCopiesCannotChangeAnotherAdaptersSubjectOrToolAccess()
+    {
+        var original = Access("learner-a");
+        var context = original with
+        {
+            Grant = original.Grant with { Phone = "private-contact" },
+            Membership = original.Membership with { Subjects = [4] },
+            Exams = Moq.Mock.Of<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient>(),
+            ExamSubject = 4, RecheckExamAsync = (_, _) => Task.FromResult(true)
+        };
+        var other = context.For(new Provider("sample").Contract);
+        Assert.Null(other.Grant.Phone);
+        Assert.Null(other.Exams);
+        Assert.Null(other.ExamSubject);
+        Assert.Null(other.RecheckExamAsync);
+        other.Grant.Tools[0] = "mistake_summary";
+        other.Membership.Subjects[0] = 5;
+        var reader = context.For(new Provider("emenda").Contract);
+        Assert.Equal("get_mistake", Assert.Single(reader.Grant.Tools));
+        Assert.Equal(4, Assert.Single(reader.Membership.Subjects));
+        Assert.Equal(4, reader.ExamSubject);
+        Assert.NotNull(reader.RecheckExamAsync);
+        Assert.Equal("sample_get_mistake", context.Grant.Tools[1]);
+    }
+
+    [Fact]
     public async Task ScopeAndRevocationAreCheckedIndependentlyOfMetadataAsync()
     {
         var clock = new Clock();

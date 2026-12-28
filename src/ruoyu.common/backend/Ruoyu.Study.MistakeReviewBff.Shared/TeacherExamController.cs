@@ -154,6 +154,42 @@ public sealed class TeacherExamController(
             return File(result.Bytes, "application/json");
         }, ct);
 
+    [HttpGet("{id:guid}/exports/options")]
+    public Task<IActionResult> ExportOptionsAsync(Guid student, Guid id, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.Options), ct);
+
+    [HttpPost("{id:guid}/exports"), Consumes("application/json"), RequestSizeLimit(2048)]
+    public Task<IActionResult> StartExportAsync(Guid student, Guid id, ExamExportRequest input, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.Start, Input: input), ct);
+
+    [HttpGet("{id:guid}/exports/{job:guid}")]
+    public Task<IActionResult> ExportStatusAsync(Guid student, Guid id, Guid job, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.Status, job), ct);
+
+    [HttpDelete("{id:guid}/exports/{job:guid}")]
+    public Task<IActionResult> CancelExportAsync(Guid student, Guid id, Guid job, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.Cancel, job), ct);
+
+    [HttpGet("{id:guid}/exports/{job:guid}/file")]
+    public Task<IActionResult> ExportFileAsync(Guid student, Guid id, Guid job, CancellationToken ct) =>
+        ExportAsync(student, id, new(ExamExportCall.Session(User), ExamExportAction.File, job), ct);
+
+    private Task<IActionResult> ExportAsync(Guid student, Guid id, ExamExportCall export, CancellationToken ct) =>
+        WithScopeAsync(student, async allowed =>
+        {
+            var account = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+            if (!Guid.TryParse(account, out var actor) || actor == Guid.Empty) return Forbid();
+            var subject = (await AuthorizedPaperAsync(student, id, allowed, ct)).Subject!.Value;
+            var result = await emenda.ReportAsync(new(student, id, subject, actor, ExamReportAction.Export, Export: export), ct);
+            Response.StatusCode = result.StatusCode;
+            if (export.Action != ExamExportAction.File || result.StatusCode != 200) return File(result.Bytes, "application/json");
+            return await WithScopeAsync(student, async current =>
+            {
+                if ((await AuthorizedPaperAsync(student, id, current, ct)).Subject != subject) return Forbid();
+                return File(result.Bytes, "application/pdf", "exam.pdf");
+            }, ct);
+        }, ct);
+
     private async Task<Paper> AuthorizedPaperAsync(Guid student, Guid id, int[] allowed, CancellationToken ct)
     {
         var paper = await GetAsync<Paper>(student, $"exams/{id:D}", ct);

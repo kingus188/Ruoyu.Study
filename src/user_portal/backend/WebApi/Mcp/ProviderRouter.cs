@@ -11,6 +11,10 @@ internal sealed class ProviderRouter
 {
     private static readonly Meter Metrics = new("Ruoyu.Study.Mcp");
     private static readonly Counter<long> Calls = Metrics.CreateCounter<long>("ruoyu.mcp.operation.calls");
+    private static readonly Counter<long> Compatibility = Metrics.CreateCounter<long>("ruoyu.mcp.compatibility");
+    internal enum ClientPath { LegacyList, GatewayList, SkillTool, Native, UnsupportedVersion }
+    internal static void Observe(ClientPath path) =>
+        Compatibility.Add(1, new KeyValuePair<string, object?>("path", path.ToString()));
     private static bool AllowedEffect(ProviderContract.Operation tool, ProviderAccess access)
     {
         var exam = ExamOperations.Find(tool.Permission);
@@ -29,7 +33,8 @@ internal sealed class ProviderRouter
     private readonly Slot[] slots;
     private readonly TimeProvider clock;
     private readonly ILogger<ProviderRouter> log;
-    internal IEnumerable<ISkillSource> SkillSources => slots.Select(s => s.Provider).OfType<ISkillSource>();
+    internal IEnumerable<(ProviderContract Contract, ISkillSource Source)> SkillSources =>
+        slots.Where(s => s.Provider is ISkillSource).Select(s => (s.Provider.Contract, (ISkillSource)s.Provider));
 
     public ProviderRouter(IEnumerable<IReadProvider> providers, TimeProvider clock, ILogger<ProviderRouter> log)
     {
@@ -81,13 +86,14 @@ internal sealed class ProviderRouter
         var groups = await Task.WhenAll(slots.Where(s => s.Provider.Contract.Permissions.Any(grant.Tools.Contains))
             .Select(async slot =>
             {
-                var snapshot = await LoadAsync(slot, access, ct);
+                var scoped = access.For(slot.Provider.Contract);
+                var snapshot = await LoadAsync(slot, scoped, ct);
                 if (snapshot == null) return Array.Empty<Tool>();
                 try
                 {
                     return snapshot.Routes.Values
                         .Where(r => AllowedEffect(r.Tool, access) && grant.Tools.Contains(r.Tool.Permission)
-                            && slot.Provider.Allows(access, r.Tool, null))
+                            && slot.Provider.Allows(scoped, r.Tool, null))
                         .Select(r =>
                         {
                             var local = existing.FirstOrDefault(t => t.Name == r.Tool.Permission);
@@ -119,7 +125,8 @@ internal sealed class ProviderRouter
         try
         {
             if (slot == null || !access.Grant.Tools.Contains(name)) return Failure("Tool access denied.");
-            var snapshot = await LoadAsync(slot, access, ct);
+            var scoped = access.For(slot.Provider.Contract);
+            var snapshot = await LoadAsync(slot, scoped, ct);
             if (snapshot == null)
             {
                 outcome = "unavailable";
@@ -127,7 +134,7 @@ internal sealed class ProviderRouter
             }
             var args = request.Arguments ?? new Dictionary<string, JsonElement>();
             if (!snapshot.Routes.TryGetValue(name, out var route) || !AllowedEffect(route.Tool, access) ||
-                !ValidInput(route.Tool, args) || !slot.Provider.Allows(access, route.Tool, args) ||
+                !ValidInput(route.Tool, args) || !slot.Provider.Allows(scoped, route.Tool, args) ||
                 !await access.StillGrantedAsync(ct) || snapshot.Until <= clock.GetUtcNow())
                 return Failure("Tool access denied.");
 
@@ -137,11 +144,12 @@ internal sealed class ProviderRouter
             {
                 var subject = await ExamOperations.ResolveAsync(access, route.Tool.Name, args, budget.Token);
                 if (subject == null || snapshot.Until <= clock.GetUtcNow()) return Failure("Tool access denied.");
-                access = access with { ExamSubject = subject };
+                scoped = scoped with { ExamSubject = subject };
             }
-            var result = await slot.Provider.CallAsync(access, route.Tool, args, budget.Token);
+            var result = await slot.Provider.CallAsync(scoped, route.Tool, args, budget.Token);
             budget.Token.ThrowIfCancellationRequested();
-            if (!await access.StillGrantedAsync(ct) || access.ExamSubject is int authorized &&
+            if (!slot.Provider.Allows(scoped, route.Tool, args) || !await access.StillGrantedAsync(ct) ||
+                scoped.ExamSubject is int authorized &&
                 await ExamOperations.ResolveAsync(access, route.Tool.Name, args, budget.Token) != authorized)
                 return Failure("Tool access denied.");
             outcome = result.IsError == true ? "failed" : "ok";

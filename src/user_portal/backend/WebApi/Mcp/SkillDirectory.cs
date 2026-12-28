@@ -25,20 +25,43 @@ internal sealed class SkillDirectory(ProviderRouter router, ILogger<SkillDirecto
         Tool("get_skill_reference", "Read a listed skill reference by URI and its pinned manifest digest.", "uri", "sha256")
     ];
 
-    internal async Task<SkillPackage[]> AvailableAsync(ProviderAccess access, IList<Tool> visible, CancellationToken ct)
+    internal async Task<SkillPackage[]> AvailableAsync(ProviderAccess access, IList<Tool> visible, CancellationToken ct,
+        string? operation = null)
     {
         var permissions = visible.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
         var packages = new List<SkillPackage>();
-        foreach (var source in router.SkillSources)
-        foreach (var policy in source.Releases)
+        foreach (var (contract, source) in router.SkillSources)
         {
+            var scoped = access.For(contract);
+            if (!scoped.Grant.Tools.Any(permissions.Contains)) continue;
+            try
+            {
+                foreach (var policy in source.Releases)
+                {
+                    if (policy.Provider != contract.Key ||
+                        !policy.Required.Concat(policy.Optional ?? []).All(contract.Permissions.Contains)) continue;
+                    await LoadAsync(source, policy, scoped);
+                }
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                log.LogWarning("MCP {Trace} {Provider} skill catalog unavailable", access.CorrelationId, contract.Key);
+            }
+        }
+        if (!await access.StillGrantedAsync(ct)) throw new McpException("Access denied.");
+        return packages.GroupBy(p => p.Entry).Where(g => g.Count() == 1).Select(g => g.Single()).ToArray();
+
+        async Task LoadAsync(ISkillSource source, SkillPackage.Policy policy, ProviderAccess scoped)
+        {
+            if (operation != null && (!permissions.Contains(operation) ||
+                !(policy.Required.Contains(operation) || policy.Optional?.Contains(operation) == true))) return;
             if (policy.Required.Length == 0 || !policy.Required.All(permissions.Contains) ||
-                !policy.Required.All(access.Grant.Tools.Contains)) continue;
+                !policy.Required.All(scoped.Grant.Tools.Contains)) return;
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
             budget.CancelAfter(TimeSpan.FromSeconds(10));
             try
             {
-                var package = await source.LoadAsync(access, policy, budget.Token);
+                var package = await source.LoadAsync(scoped, policy, budget.Token);
                 if (package.Release == policy && !budget.IsCancellationRequested) packages.Add(package);
             }
             catch (Exception) when (!ct.IsCancellationRequested)
@@ -47,8 +70,6 @@ internal sealed class SkillDirectory(ProviderRouter router, ILogger<SkillDirecto
                     access.CorrelationId, policy.Name, policy.Version);
             }
         }
-        if (!await access.StillGrantedAsync(ct)) throw new McpException("Access denied.");
-        return packages.GroupBy(p => p.Entry).Where(g => g.Count() == 1).Select(g => g.Single()).ToArray();
     }
 
     internal async Task<CallToolResult> InvokeAsync(ProviderAccess access, CallToolRequestParams request, CancellationToken ct)
@@ -56,9 +77,8 @@ internal sealed class SkillDirectory(ProviderRouter router, ILogger<SkillDirecto
         if (request.Meta?.TryGetPropertyValue("ruoyu.study/release", out var pin) == true)
         {
             var visible = await router.ListAsync(access, [], null, ct);
-            var packages = await AvailableAsync(access, visible.Tools, ct);
+            var packages = await AvailableAsync(access, visible.Tools, ct, request.Name);
             if (pin is not JsonObject release || !packages.Any(p =>
-                p.Release.Required.Contains(request.Name) &&
                 JsonNode.DeepEquals(release["version"], JsonValue.Create(p.Release.Version)) &&
                 JsonNode.DeepEquals(release["sha256"], JsonValue.Create(p.Release.Digest))))
                 return new CallToolResult

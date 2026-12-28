@@ -43,12 +43,18 @@
     <p v-if="message" role="status">{{ message }}</p>
     <section v-if="preview && !dirty" class="preview">
       <h3>学生视图预览 · 第 {{ preview.revision }} 版</h3>
+      <ul v-if="preview.issues?.length" aria-label="发布检查">
+        <li v-for="(issue, i) in preview.issues" :key="i">
+          {{ issue.location?.page ? '原卷第 ' + issue.location.page + ' 页 · ' : '' }}
+          {{ checks[issue.code] || '请核对报告中的成绩、引用与原卷。' }}
+        </li>
+      </ul>
       <ExamReportReader :report="preview" @page="emit('page', $event)" />
       <div class="tools">
         <span v-if="preview.published === preview.revision">此版本已发布。修改后请保存新版本。</span>
         <template v-else>
-          <span>发布后，学生将看到此版本及本次批注。</span>
-          <button class="primary" type="button" :disabled="busy" @click="publish">发布给学生</button>
+          <span>{{ preview.ready === false ? '发布检查尚未通过，请处理后重新预览。' : '发布后，学生将看到此版本及本次批注。' }}</span>
+          <button class="primary" type="button" :disabled="busy || preview.ready === false" @click="publish">发布给学生</button>
         </template>
       </div>
     </section>
@@ -73,6 +79,15 @@ const busy = ref(false)
 const dirty = computed(() => text.value !== base.value.body)
 const canSave = computed(() => dirty.value && !busy.value && !remote.value && !!text.value.trim() && !!reason.value.trim())
 const preview = shallowRef<ReportPreview>()
+const checks: Record<string, string> = {
+  report_review_incomplete: '请完成错题审核后再发布。',
+  pending_decision: '有待审核的题目，请检查作答和题图。',
+  ambiguous_answer: '最终作答不明确，请核对原卷。',
+  verified_total_conflict: '总分与分卷成绩不一致，请核对。',
+  score_out_of_bounds: '得分超出范围，请核实满分和得分。',
+  score_incomplete: '成绩缺失，请保留未知分数。',
+  partial_section_score: '部分分卷成绩缺失，请勿按零分处理。',
+}
 const error = ref('')
 const message = ref('')
 const items = ref<ExamCorrection[]>([])
@@ -172,7 +187,7 @@ function inspect() {
 }
 function publish() {
   const saved = preview.value
-  if (!saved || dirty.value || remote.value || saved.revision === saved.published) return
+  if (!saved || saved.ready === false || dirty.value || remote.value || saved.revision === saved.published) return
   return run(async () => {
     try {
       await props.request('report/publish', signal, 'POST', { expectedRevision: saved.revision,

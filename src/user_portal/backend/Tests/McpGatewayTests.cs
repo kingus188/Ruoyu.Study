@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
@@ -17,7 +19,7 @@ using Xunit;
 
 namespace WebApi.Tests;
 
-public sealed class McpGatewayTests
+public sealed partial class McpGatewayTests
 {
     private static void Login(HttpClient http, string owner)
     {
@@ -32,6 +34,16 @@ public sealed class McpGatewayTests
     [InlineData(true, true)]
     public async Task DeviceConsentIsSingleUseScopedAndRevocableAsync(bool teacherWithoutStudentAccess, bool discovery)
     {
+        var paths = new ConcurrentBag<string>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, current) =>
+        {
+            if (instrument.Meter.Name == "Ruoyu.Study.Mcp" && instrument.Name == "ruoyu.mcp.compatibility")
+                current.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+            paths.Add(value == 1 && tags.Length == 1 && tags[0].Key == "path" ? (string)tags[0].Value! : "invalid"));
+        listener.Start();
         using var directory = new TempDirectory();
         using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = "student-a", Name = "Learner A" }] };
         if (teacherWithoutStudentAccess)
@@ -110,7 +122,17 @@ public sealed class McpGatewayTests
         var expected = skills ? tools.Concat(SkillDirectory.Fallback.Select(t => t.Name)) : tools;
         Assert.Equal(expected.Order(), listed.Select(t => t.Name).Order());
         Assert.All(listed, tool => Assert.DoesNotContain("studentId", tool.JsonSchema.ToString()));
-        if (skills) await upstream.Package.CompareAsync(agent, client, ct);
+        if (skills)
+        {
+            var unsupported = await SkillFixture.NativeAsync(agent, "server/discover", null, ct, version: "2099-01-01");
+            Assert.Equal(-32022, unsupported.GetProperty("error").GetProperty("code").GetInt32());
+            await upstream.Package.CompareAsync(agent, client, ct);
+            Assert.Contains("UnsupportedVersion", paths);
+            Assert.Contains("Native", paths);
+            Assert.Contains("SkillTool", paths);
+        }
+        Assert.Contains(discovery ? "GatewayList" : "LegacyList", paths);
+        Assert.All(paths, value => Assert.Contains(value, Enum.GetNames<ProviderRouter.ClientPath>()));
         var requests = upstream.Requests;
         Assert.Equal(discovery, requests > 0);
         Assert.True((await client.CallToolAsync("list_mistakes", cancellationToken: ct)).IsError);
@@ -161,8 +183,10 @@ public sealed class McpGatewayTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
     }
 
-    [Fact]
-    public async Task ExamGrantsRequireSeparateConsentAndCurrentSubjectForEveryPartAsync()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExamGrantsRequireSeparateConsentAndCurrentSubjectForEveryPartAsync(bool rehearseRollback)
     {
         using var directory = new TempDirectory();
         var owner = Guid.NewGuid();
@@ -199,9 +223,18 @@ public sealed class McpGatewayTests
         using var started = await agent.PostAsync("/api/mcp/device", null);
         var pair = await started.Content.ReadFromJsonAsync<JsonElement>();
         const string tool = "emenda_save_exam_report";
-        var approval = new { code = pair.GetProperty("code"), studentId = learner, tools = new[] { tool } };
+        const string legacy = "mistake_summary";
+        string[] tools = rehearseRollback ? [tool, legacy] : [tool];
+        var approval = new { code = pair.GetProperty("code"), studentId = learner, tools };
         Assert.Equal(HttpStatusCode.Forbidden, (await human.PostAsJsonAsync("/api/mcp/approve", approval)).StatusCode);
         subjects = [2];
+        if (rehearseRollback)
+        {
+            config["Mcp:ExamOperations"] = "false";
+            var before = await human.GetFromJsonAsync<JsonElement>("/api/mcp/grants");
+            Assert.Empty(before.GetProperty("examOperations").EnumerateArray());
+            config["Mcp:ExamOperations"] = "true";
+        }
         var choices = await human.GetFromJsonAsync<JsonElement>("/api/mcp/grants");
         Assert.Contains(choices.GetProperty("examOperations").EnumerateArray(),
             op => op.GetProperty("name").ValueEquals(tool) && op.GetProperty("writes").GetBoolean());
@@ -216,7 +249,7 @@ public sealed class McpGatewayTests
             Endpoint = new Uri(agent.BaseAddress!, "/mcp"), TransportMode = HttpTransportMode.StreamableHttp
         };
         await using var client = await McpClient.CreateAsync(new HttpClientTransport(options, agent));
-        Assert.Equal(tool, Assert.Single(await client.ListToolsAsync()).Name);
+        Assert.Equal(tools.Order(), (await client.ListToolsAsync()).Select(t => t.Name).Order());
         var requestId = Guid.NewGuid();
         ValueTask<CallToolResult> Call(string payload, string name = tool) => client.CallToolAsync(name,
             new Dictionary<string, object?> { ["requestId"] = requestId, ["examId"] = exam, ["payload"] = payload });
@@ -240,6 +273,21 @@ public sealed class McpGatewayTests
         upstream.Fail = true;
         Assert.True((await Call(part)).IsError);
         upstream.Fail = false;
+        if (rehearseRollback)
+        {
+            config["Mcp:ExamOperations"] = "false";
+            Assert.Equal(legacy, Assert.Single(await client.ListToolsAsync()).Name);
+            Assert.True((await Call(part)).IsError);
+            Assert.Equal(2, upstream.Delegations.Count);
+            Assert.False((await client.CallToolAsync(legacy)).IsError is true);
+            config["Mcp:ProviderDiscovery"] = "false";
+            upstream.LegacyOnly = true;
+            Assert.Equal(legacy, Assert.Single(await client.ListToolsAsync()).Name);
+            Assert.Equal("first", Assert.IsType<TextContentBlock>(Assert.Single((await client.CallToolAsync(legacy)).Content)).Text);
+            Assert.Equal(2, upstream.Delegations.Count);
+            Assert.Equal(HttpStatusCode.NoContent, (await human.DeleteAsync($"/api/mcp/grants/{grant}")).StatusCode);
+            return;
+        }
         upstream.AfterCall = () => current = 3;
         Assert.True((await Call(part)).IsError);
         current = 2;
@@ -264,12 +312,14 @@ public sealed class McpGatewayTests
 
     private sealed class EmendaHandler(bool discovery) : HttpMessageHandler
     {
+        public bool LegacyOnly { get; set; } = !discovery;
         public string Student { get; init; } = "student-a";
         public Guid? Actor { get; init; }
         public List<string> Delegations { get; } = [];
         public Action? AfterCall { get; set; }
         public bool Fail { get; set; }
         public SkillFixture Package { get; } = new();
+        public ExamScenario? Paper { get; set; }
         public int Requests;
         public Guid ImageId { get; private set; }
 
@@ -282,10 +332,10 @@ public sealed class McpGatewayTests
             Assert.True(request.Headers.Contains("X-Emenda-Api-Key"));
             var assertion = new JwtSecurityTokenHandler().ReadJwtToken(request.Headers.GetValues("X-Emenda-Student-Assertion").Single());
             Assert.Equal(Student, assertion.Subject);
-            var operation = discovery ? request.Headers.GetValues("X-Emenda-Mcp-Operation").Single() : null;
+            var operation = LegacyOnly ? null : request.Headers.GetValues("X-Emenda-Mcp-Operation").Single();
             var delegation = request.Headers.TryGetValues("X-Emenda-Mcp-Delegation", out var values) ? values.Single() : null;
             Assert.Equal(delegation != null ? $"mcp-exam:{operation}:{delegation}" :
-                discovery ? "mcp-read:" + operation : "mcp-read", assertion.Payload["purpose"]);
+                LegacyOnly ? "mcp-read" : "mcp-read:" + operation, assertion.Payload["purpose"]);
             Assert.Equal("/api/mcp", assertion.Payload["route"]);
             if (request.Method != HttpMethod.Post) return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
             var rpc = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
@@ -300,12 +350,13 @@ public sealed class McpGatewayTests
             else if (rpc.GetProperty("method").GetString() == "resources/list")
             {
                 Assert.Equal("resources/list", operation);
-                result = Package.Resources();
+                result = Paper?.Resources() ?? Package.Resources();
             }
             else if (rpc.GetProperty("method").GetString() == "resources/read")
             {
                 Assert.Equal("resources/read", operation);
-                result = Package.Read(parameters.GetProperty("uri").GetString()!);
+                var uri = parameters.GetProperty("uri").GetString()!;
+                result = Paper?.Read(uri) ?? Package.Read(uri);
             }
             else if (rpc.GetProperty("method").GetString() == "tools/list")
             {
@@ -323,8 +374,15 @@ public sealed class McpGatewayTests
             {
                 Assert.Equal("tools/call", rpc.GetProperty("method").GetString());
                 var name = parameters.GetProperty("name").GetString();
-                if (discovery) Assert.Equal(name, operation);
-                if (name == "save_exam_report")
+                if (!LegacyOnly) Assert.Equal(name, operation);
+                if (Paper != null)
+                {
+                    Assert.NotNull(delegation);
+                    var data = Paper.Call(name!, parameters.GetProperty("arguments"));
+                    if (data == null) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                    result = new { content = new[] { new { type = "text", text = JsonSerializer.Serialize(new { success = true, data }) } } };
+                }
+                else if (name == "save_exam_report")
                 {
                     if (Fail) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
                     Assert.NotNull(delegation);

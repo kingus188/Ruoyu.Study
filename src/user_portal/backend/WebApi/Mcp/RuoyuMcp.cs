@@ -39,6 +39,18 @@ internal static class RuoyuMcp
         services.AddSingleton<SkillDirectory>();
         services.AddSingleton(new SkillPackage.Policy("emenda", "emenda-mistake-summary", "1.0.0",
             "a6dc4e599447a9216c0606f62933b0b8648319f86499fa1716125c3083cb4c13", ["mistake_summary"]));
+        services.AddSingleton(new SkillPackage.Policy("emenda", "emenda-exam-analysis", "1.0.0",
+            "71aa8c672718e626e7bcd85486e6e361604a97417cebc307ffe8d736cb455a4f", ["emenda_get_exam_analysis_context", "emenda_get_exam_page"],
+            ExamOperations.Names));
+        services.AddSingleton(new SkillPackage.Policy("emenda", "emenda-exam-grading", "1.0.0",
+            "8f5f0bc3d51c75a38c3a7fe970afcb276a1fd6a8b79a4627abbc350eb3cd0702", ["emenda_get_exam"], ["emenda_save_exam_score"]));
+        services.AddSingleton(new SkillPackage.Policy("emenda", "emenda-exam-annotation", "1.0.0",
+            "2d3bd9a9a030e95b7106bbae8eca73913cef49dde66cdc6ffa712210aeeb6a6e", ["emenda_get_exam_annotations", "emenda_preview_exam_annotations"], ["emenda_save_exam_annotations"]));
+        services.AddSingleton(new SkillPackage.Policy("emenda", "emenda-mistake-analysis", "1.0.0",
+            "3b580a8b615bcb472ffcbad41a24b880fec62b230ffd5b6f1a90377d2645b472", ["emenda_get_exam_page"], ["emenda_submit_exam_mistakes", "emenda_list_exam_mistakes"]));
+        services.AddSingleton(new SkillPackage.Policy("emenda", "emenda-mistake-review", "1.0.0",
+            "d19d0c44e4bdc1410ae3231d37fa1ff7100d5aede1a18ff8a42463cc87850024", ["emenda_get_exam_review"],
+            ["emenda_review_exam_mistake", "emenda_confirm_exam_mistakes"]));
         services.AddSingleton<ProviderRouter>(sp =>
         {
             var providers = sp.GetServices<IReadProvider>().ToList();
@@ -81,8 +93,10 @@ internal static class RuoyuMcp
                         if (Skills(http) is { } skills &&
                             (await skills.AvailableAsync(Access(http), visible.Tools, ct)).Length > 0)
                             foreach (var tool in SkillDirectory.Fallback) visible.Tools.Add(tool);
+                        ProviderRouter.Observe(ProviderRouter.ClientPath.GatewayList);
                         return visible;
                     }
+                    ProviderRouter.Observe(ProviderRouter.ClientPath.LegacyList);
                     return new ListToolsResult { Tools = result.Tools.Where(t => grant?.Tools.Contains(t.Name) == true).ToList() };
                 });
                 filters.AddCallToolFilter(next => async (context, ct) =>
@@ -91,9 +105,14 @@ internal static class RuoyuMcp
                     if (Router(http) is { } router && context.Params is { } request)
                     {
                         if (Skills(http) is { } skills)
-                            return SkillDirectory.Fallback.Any(t => t.Name == request.Name)
-                                ? await skills.FallbackAsync(Access(http), request, ct)
-                                : await skills.InvokeAsync(Access(http), request, ct);
+                        {
+                            if (SkillDirectory.Fallback.Any(t => t.Name == request.Name))
+                            {
+                                ProviderRouter.Observe(ProviderRouter.ClientPath.SkillTool);
+                                return await skills.FallbackAsync(Access(http), request, ct);
+                            }
+                            return await skills.InvokeAsync(Access(http), request, ct);
+                        }
                         return await router.InvokeAsync(Access(http), request, ct);
                     }
                     return await next(context, ct);

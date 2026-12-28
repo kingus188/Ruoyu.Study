@@ -48,11 +48,20 @@ public sealed class ExamArchiveTests
         factory.Mistakes.Setup(c => c.GetMistakeItemListAsync(student.ToString(), 3, 0, MistakeReviewStatus.Confirmed,
             1, 20, It.IsAny<CancellationToken>(), exam)).ReturnsAsync(new MistakeItemPageResult { ExamId = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(root + "/corrections")).StatusCode);
+        var job = Guid.NewGuid();
+        var file = root + "/exports/" + job + "/file";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(root + "/exports",
+            new ExamExportRequest("draft", 1, Guid.NewGuid()))).StatusCode);
+        factory.Emenda.Setup(c => c.ReportAsync(It.Is<ExamReportCall>(q => q.Teacher == null && q.Export != null &&
+            q.Export.Job == job && q.Export.Binding != Guid.Empty), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => { factory.Students.Clear(); return new EmendaCollectionResponse("%PDF"u8.ToArray(), "application/pdf"); });
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(file)).StatusCode);
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
         subject = null;
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path + "published?revision=2")).StatusCode);
         factory.Students.Clear();
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path + "history")).StatusCode);
-        factory.Emenda.Verify(c => c.ReportAsync(It.IsAny<ExamReportCall>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+        factory.Emenda.Verify(c => c.ReportAsync(It.IsAny<ExamReportCall>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
     }
 
     [Fact]

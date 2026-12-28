@@ -36,6 +36,7 @@ internal static class ExamOperations
         new("emenda_cancel_exam_export", "取消导出 PDF", true),
     ];
 
+    internal static string[] Names => Choices.Select(c => c.Name).ToArray();
     internal static Choice? Find(string name) => Choices.FirstOrDefault(c => c.Name == name);
     internal static bool Enabled(IConfiguration config) =>
         config.GetValue<bool>("Mcp:ProviderDiscovery") && config.GetValue<bool>("Mcp:ExamOperations");

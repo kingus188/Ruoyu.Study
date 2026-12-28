@@ -66,6 +66,7 @@ internal sealed class SkillProtocol(RequestDelegate next)
             }
             if (version != Revision)
             {
+                ProviderRouter.Observe(ProviderRouter.ClientPath.UnsupportedVersion);
                 await Error(-32022, "Unsupported protocol version.", 400, new { supported = new[] { Revision }, requested = version });
                 return;
             }
@@ -81,6 +82,7 @@ internal sealed class SkillProtocol(RequestDelegate next)
             var result = await DispatchAsync(router, skills, access, method, args, ct);
             if (result == null) { await Error(-32601, "Method not found."); return; }
             if (!await access.StillGrantedAsync(ct)) { await Error(-32602, "Access denied."); return; }
+            ProviderRouter.Observe(ProviderRouter.ClientPath.Native);
             await http.Response.WriteAsJsonAsync(new { jsonrpc = "2.0", id, result }, ct);
         }
         catch (JsonException) when (!http.Response.HasStarted) { await Error(-32700, "Invalid JSON.", 400); }

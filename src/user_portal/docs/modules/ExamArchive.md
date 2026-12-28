@@ -24,9 +24,9 @@ Scores and metadata use the latest scoreToken. Reopen the paper after a conflict
 
 ## Annotated PDF
 
-The [planned two-mode export](../../../../docs/integrations/exam-analysis.md#two-downloads) keeps the following standard browser workflow.
+Under 导出 PDF, choose 标准批注版 for the current paper or 完整分析版 for the published report, its frozen scores and marked originals. A confirmed-material compilation, when offered, names the omissions. Draft previews require a separate teacher permission. Save or discard outstanding edits before choosing an edition. For complete exports see [private download routes](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#private-pdf-downloads).
 
-Both portals provide 导出带批注 PDF on the exam page viewer. Finish editing and save marks before exporting. The download uses the displayed exam metadata, including available section scores, and reads each authorized original and its saved annotation document in order. Hiding the overlay does not suppress marks in the PDF. Each page becomes an A4 photo page in the matching orientation. Chinese text and pen strokes are rendered in the browser. The PDF is a printable snapshot without editable layers or searchable text. A failed page stops the download. Cancel or close the viewer to abandon the export. The workflow stores no new paper image or PDF on the server.
+Both portals support the standard browser workflow independently of the report service. Finish editing and save marks before exporting. The download uses the displayed exam metadata, including available section scores, and reads each authorized original and its saved annotation document in order. Hiding the overlay does not suppress marks in the PDF. Each page becomes an A4 photo page in the matching orientation. Chinese text and pen strokes are rendered in the browser. The PDF is a printable snapshot without editable layers or searchable text. A failed page stops the download. Cancel or close the viewer to abandon the export. The workflow stores no new paper image or PDF on the server.
 
 ## Page annotations
 
