@@ -35,6 +35,9 @@ const reviewed = {
 function harness(extraGlobals = {}) {
   const cache = new Map()
   const scope = vue.effectScope()
+  /** What Back closes, the topmost open layer last. */
+  const layers = []
+  const back = () => layers.filter(layer => layer.open.value).at(-1)?.close()
   const context = vm.createContext({ console, Date, Math, JSON, Promise, Set, Map, setTimeout, clearTimeout, ...extraGlobals })
   const module = base => fs.existsSync(base + '.ts') ? base + '.ts' : path.join(base, 'index.ts')
   function load(filename, source = fs.readFileSync(filename, 'utf8')) {
@@ -44,6 +47,7 @@ function harness(extraGlobals = {}) {
     const resolve = name => {
       if (name === 'vue') return { ...vue, onMounted: () => {}, onBeforeUnmount: () => {} }
       if (name === '@/composables/useHomework') return { useHomework: () => ({ fetchHomeworkDetail: async () => ({ success: true, data: reviewed }) }) }
+      if (name === '@shared/composables/useBackClose') return { useBackClose: (open, close) => layers.push({ open, close }) }
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: () => {} }) }
       if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
       if (name.startsWith('@shared/')) return load(module(path.join(shared, name.slice(8))))
@@ -64,7 +68,7 @@ function harness(extraGlobals = {}) {
     const render = load(filename + '.render', template.code).render
     return { ui, render: () => rendered(() => render({ $slots: {} }, [], props, vue.proxyRefs(ui), {}, {})) }
   }
-  return { component, stop: () => scope.stop() }
+  return { back, component, stop: () => scope.stop() }
 }
 
 // Scoped slots (the preview overlay) are left for the test to call with its own arguments.
@@ -170,6 +174,12 @@ test('submitting expands inside the detail drawer and its footer sends the panel
     assert.equal(discardDialog().props.visible, false)
     assert.equal(detail.ui.composer.value, 'normal', 'cancelling keeps the draft')
     assert.equal(detail.ui.normalDraft.comments, '第 3 题不确定')
+    h.back()
+    assert.equal(discardDialog().props.visible, true, 'Back asks before the draft goes, too')
+    // The question is a layer of its own (ConfirmDialog.vue); a second Back declines it.
+    discardDialog().props.onCancel()
+    assert.equal(discardDialog().props.visible, false)
+    assert.equal(detail.ui.composer.value, 'normal')
 
     detail.ui.cancelComposer()
     discardDialog().props.onConfirm()

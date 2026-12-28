@@ -38,7 +38,7 @@
         <p class="text">{{ homework.assignmentInstructions || homework.detail?.assignmentInstructions }}</p>
       </section>
 
-      <HomeworkAttachments ref="attachmentsRef" @preview-change="showAttachment = $event" :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
+      <HomeworkAttachments :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
 
       <p v-if="nothingYet" class="ip-note state">等学生提交后，就可以在这里批阅。</p>
 
@@ -50,7 +50,7 @@
             <span v-if="submissionTiming" class="submission-timing" :class="`is-${submissionTiming.tone}`">{{ submissionTiming.text }}</span>
           </span>
         </div>
-        <div v-if="imagePaths.length" class="thumb-grid">
+        <div v-if="imagePaths.length" ref="thumbGridRef" class="thumb-grid">
           <div v-for="(path, index) in imagePaths" :key="`${index}:${path}`" class="thumb" :class="{ 'is-annotated': isAnnotated(path) }">
             <HomeworkAnnotationThumbnail
               :image-url="buildImageUrl(path, 'medium')"
@@ -174,6 +174,7 @@
       :thumbnail-urls="imagePaths.map(path => buildImageUrl(path, 'medium'))"
       v-model:index="currentImageIndex"
       :initial-index="currentImageIndex"
+      :return-to="index => thumbGridRef?.querySelectorAll<HTMLElement>('.homework-thumbnail')[index]"
     >
       <template #tools>
         <HomeworkPageNotes :key="currentImageIndex" :document-json="annotationFor(imagePaths[currentImageIndex])?.documentJson" />
@@ -236,8 +237,8 @@ import NudgeButton from './NudgeButton.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import { homeworkNudge, nudgeKey } from '@/utils/nudge'
 import { hasAnnotationMarks, sameAnnotationDocument } from '@shared/utils/homeworkAnnotation'
-import { useBackClose } from '@/composables/useBackClose'
-import { useLeaveGuard } from '@/composables/useLeaveGuard'
+import { useBackClose } from '@shared/composables/useBackClose'
+import { useLeaveGuard } from '@shared/composables/useLeaveGuard'
 import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
 
@@ -315,8 +316,7 @@ const showAnnotationEditor = ref(false)
 const annotationSourcePath = ref<string | null>(null)
 const currentImageIndex = ref(0)
 const showImagePreview = ref(false)
-const showAttachment = ref(false)
-const attachmentsRef = ref<InstanceType<typeof HomeworkAttachments> | null>(null)
+const thumbGridRef = ref<HTMLElement | null>(null)
 
 const buildImageUrl = (path: string, size: 'medium' | 'full'): string =>
   resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=${size}`) ?? ''
@@ -598,13 +598,6 @@ const discardAndClose = () => {
   leave()
 }
 useBackClose(toRef(props, 'visible'), () => { if (!submitting.value && !assignmentActive.value) requestClose() })
-useBackClose(confirmingClose, () => { confirmingClose.value = false })
-useBackClose(showAttachment, () => attachmentsRef.value?.closePreview())
-useBackClose(showImagePreview, () => {
-  const notes = document.querySelector<HTMLDialogElement>('.image-preview-overlay dialog[open]')
-  if (notes) notes.close()
-  else showImagePreview.value = false
-})
 const goNext = () => { if (!resting.value && !props.nextLoading) emit('next') }
 const closeWarning = computed(() => {
   const parts = [gradeEdited.value ? (gradingType.value === 'Percentage' ? '正确率' : '得分') : '', commentEdited.value ? '评语' : ''].filter(Boolean)
@@ -861,7 +854,7 @@ const submitReview = async () => {
 @media (hover: hover) {
   .thumb:hover { border-color: var(--color-border-hover); box-shadow: var(--shadow-rest); transform: translateY(-1px); }
 }
-.thumb:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.thumb:has(:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .thumb.is-annotated { border-color: color-mix(in srgb, var(--color-accent-red) 34%, var(--color-border)); }
 .thumb :deep(.homework-thumbnail) { --thumbnail-ratio: 3 / 4; border-radius: 0; }
 .thumb-index { min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-variant-numeric: tabular-nums; font-size: 10px; text-align: center; pointer-events: none; }

@@ -91,8 +91,8 @@
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import HomeworkGradingFields from './HomeworkGradingFields.vue'
 import { isValidMaxScore, useHomework, type GradingType, type HomeworkListItem } from '@/composables/useHomework'
-import { useBackClose } from '@/composables/useBackClose'
-import { useLeaveGuard } from '@/composables/useLeaveGuard'
+import { useBackClose } from '@shared/composables/useBackClose'
+import { useLeaveGuard } from '@shared/composables/useLeaveGuard'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -248,9 +248,6 @@ const closeEdit = () => {
 const discardEdit = () => { confirmDiscard.value = false; editing.value = false }
 useBackClose(menuOpen, () => closeMenu(true))
 useBackClose(editing, closeEdit)
-useBackClose(confirmReset, () => { if (!saving.value) confirmReset.value = false })
-useBackClose(confirmDiscard, () => { confirmDiscard.value = false })
-useBackClose(confirmDelete, () => cancelDelete())
 const cancelDelete = () => { if (!deleting.value) confirmDelete.value = false }
 const openDelete = () => {
   if (!props.homework.canDelete || props.disabled || saving.value || deleting.value) return

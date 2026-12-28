@@ -1,5 +1,5 @@
 // Exam archive upload progress and viewer paging. Saving reports the share of the whole set sent and
-// every page's own progress; the page viewer turns pages on a horizontal touch swipe without opening
+// every page's own progress; the page in the viewer follows a horizontal touch swipe without opening
 // the zoom behind it. Executes the real ExamArchive.vue, the real shared worksheet page uploader and
 // real Vue refs; only the network, child components and DOM-only APIs are replaced.
 const { test } = require('node:test')
@@ -38,6 +38,8 @@ function archive(handler, gallery = false) {
   const props = vue.reactive(gallery ? { paper: true, images: ['1','2','3'], thumbnails: [] } : { studentId: 'student-a', fetcher: async (url, options = {}) => { calls.push({ url, options }); return handler(url, options) } })
   const context = vm.createContext({ console, AbortController, Response, Blob, File, crypto: require('node:crypto').webcrypto,
     setTimeout: fn => { timers.set(++timer, fn); return timer }, clearTimeout: id => { timers.delete(id) },
+    requestAnimationFrame: fn => { timers.set(++timer, fn); return timer }, cancelAnimationFrame: id => { timers.delete(id) },
+    getComputedStyle: () => ({ transform: '' }), DOMMatrixReadOnly: class { m41 = 0 },
     createImageBitmap: async () => ({ width: 100, height: 100, close() {} }),
     URL: { createObjectURL: () => 'blob:fixture', revokeObjectURL() {} } })
   const vueRuntime = { ...vue, useModel: () => vue.ref(0), onBeforeMount: fn => fn(), onBeforeUnmount: fn => lifecycle.push(fn) }
@@ -59,8 +61,11 @@ function archive(handler, gallery = false) {
     if (name === '@shared/utils/examArchive') return rules
     if (name === '../../utils/imageState') return { vImageState: {} }
     if (name === '../../composables/useLazyImage') return {}
+    if (name === '../../composables/useSwipeTrack') return evaluate(context, fs.readFileSync(path.join(shared, 'composables/useSwipeTrack.ts'), 'utf8'),
+      inner => inner === 'vue' ? vueRuntime : evaluate(context, fs.readFileSync(path.join(shared, 'composables/useFrameTransform.ts'), 'utf8'), () => vueRuntime))
     if (name === './WorksheetPhotoUpload.vue') return { __esModule: true, default: compile(uploadFile) }
     if (name.endsWith('/ExamBrowser.vue')) return { __esModule: true, default: { inheritAttrs: false, render() { return vue.h('section', this.$slots.upload()) } } }
+    if (name === '@shared/composables/useLeaveGuard') return { useLeaveGuard() {} }
     if (name.endsWith('.vue')) return stub(name)
     throw new Error(`Unexpected import ${name}`)
   }
@@ -167,7 +172,7 @@ test('a horizontal touch swipe on the viewer turns one page and stops at either 
   const p = archive(null, true)
   try {
     await flush()
-    const at = (x, y) => ({ pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y })
+    const at = (x, y) => ({ pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, timeStamp: 0, currentTarget: {} })
     const swipe = (dx, dy = 0, from = 200) => { p.ui.swipeStart(at(from, 300)); p.ui.swipeEnd(at(from + dx, 300 + dy)) }
 
     swipe(30); assert.equal(p.ui.index.value + 1, 1, 'a short drag does not turn the page')
@@ -176,6 +181,13 @@ test('a horizontal touch swipe on the viewer turns one page and stops at either 
     assert.equal(p.ui.index.value + 1, 1, 'a cancelled touch, such as a vertical pan, never turns the page')
     p.ui.swipeStart({ ...at(200, 300), isPrimary: false }); p.ui.swipeEnd(at(100, 300))
     assert.equal(p.ui.index.value + 1, 1, 'a second finger is not a swipe')
+
+    assert.deepEqual(Array.from(p.ui.slides.value, slide => slide.index), [0, 1], 'a touch brings in the page beside this one')
+    const row = p.ui.trackRef.value = { style: {}, clientWidth: 300 }
+    p.ui.swipeStart(at(200, 300)); p.ui.swipeMove(at(120, 304)); p.runTimers()
+    assert.equal(row.style.transform, 'translate3d(calc(0 * (100% + 12px) + -80px), 0, 0)', 'the page follows the finger')
+    p.ui.swipeCancel()
+    assert.equal(row.style.transform, 'translate3d(calc(0 * (100% + 12px) + 0px), 0, 0)')
 
     swipe(-100); assert.equal(p.ui.index.value + 1, 2)
     swipe(-100); assert.equal(p.ui.index.value + 1, 3)
@@ -193,14 +205,14 @@ test('a tap opens the zoom, a click that follows a swipe never acts on the viewe
   const p = archive(null, true)
   try {
     await flush()
-    const at = (x, y) => ({ pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y })
+    const at = (x, y) => ({ pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, timeStamp: 0, currentTarget: {} })
     // The viewer sees every click first; a swallowed click never reaches the picture or the pager.
     const click = () => { let swallowed = false; p.ui.swallowSwipeClick({ stopPropagation: () => { swallowed = true } }); return swallowed }
 
     p.ui.swipeStart(at(200, 300)); p.ui.swipeEnd(at(100, 300))
     assert.equal(p.ui.index.value + 1, 2)
     assert.equal(click(), true, 'the click that follows the swipe is swallowed')
-    assert.equal(p.timers.size, 0, 'and leaves no guard behind')
+    assert.equal(click(), false, 'and only that one')
 
     p.ui.swipeStart(at(200, 300)); p.ui.swipeEnd(at(202, 301))
     assert.equal(click(), false, 'a tap lets its click through')
@@ -212,7 +224,7 @@ test('the swipe guard ends with its gesture and never outlives the archive', asy
   let closed = false
   try {
     await flush()
-    const at = (x, y) => ({ pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y })
+    const at = (x, y) => ({ pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, timeStamp: 0, currentTarget: {} })
     const click = () => { let swallowed = false; p.ui.swallowSwipeClick({ stopPropagation: () => { swallowed = true } }); return swallowed }
     const swipe = () => { p.ui.swipeStart(at(200, 300)); p.ui.swipeEnd(at(100, 300)) }
 
@@ -220,7 +232,6 @@ test('the swipe guard ends with its gesture and never outlives the archive', asy
     assert.equal(click(), true)
     // An activation without a pointer press, such as a keyboard or screen reader one, comes later.
     swipe()
-    assert.equal(p.timers.size, 1, 'each swipe keeps its own short guard')
     p.runTimers()
     assert.equal(click(), false, 'a later activation is never swallowed')
 
@@ -230,11 +241,51 @@ test('the swipe guard ends with its gesture and never outlives the archive', asy
   } finally { if (!closed) p.dispose() }
 })
 
+test('a page that cannot be shown leaves the small one in its place, and says which of them failed', async () => {
+  const p = archive(null, true)
+  try {
+    p.props.thumbnails = ['small-1', '', 'small-3']
+    await flush()
+    p.ui.failPaper(0)
+    await flush()
+    assert.equal(p.ui.shown(0), 'small-1')
+    assert.match(await p.html(), /over-photo[^>]*><span>大图没有加载出来/)
+    p.ui.failPaper(0)
+    await flush()
+    assert.match(await p.html(), /<span>本页没有加载出来/, 'the small one failed as well')
+    assert.equal(p.ui.shown(0), 'small-1', 'the failed page is not asked for over and over')
+    p.ui.reload(0)
+    await flush()
+    assert.doesNotMatch(await p.html(), /没有加载出来/)
+    p.ui.failPaper(1)
+    assert.equal(p.ui.shown(1), '2')
+    assert.equal(p.ui.broken.get('2'), false, 'without a small one the frame is empty')
+    p.props.thumbnails = ['small-1', 'small-2', 'small-3']
+    await flush()
+    assert.equal(p.ui.shown(1), 'small-2')
+    p.ui.fitPaper({ target: { naturalWidth: 3, naturalHeight: 4 } }, 1)
+    assert.equal(p.ui.broken.get('2'), true, 'the small one may arrive later')
+  } finally { p.dispose() }
+})
+
+test('a failed tile of the strip is asked for again with its picture or when the viewer closes', async () => {
+  const p = archive(null, true)
+  try {
+    p.ui.lostTiles.add(1)
+    p.ui.renewTile(0)
+    assert.equal(p.ui.tileAttempts[0], undefined, 'a tile that is there is left alone')
+    p.ui.resume()
+    assert.equal(p.ui.tileAttempts[1], 1)
+    p.ui.resume()
+    assert.equal(p.ui.tileAttempts[1], 1, 'one more try, not one each time')
+  } finally { p.dispose() }
+})
+
 test('the viewer takes touch swipes for paging and leaves vertical scrolling and pinch zoom to the browser', () => {
   const component = fs.readFileSync(galleryFile, 'utf8')
-  assert.match(component, /@pointerdown="swipeStart" @pointerup="swipeEnd"\s+@pointercancel="swipeCancel" @click\.capture="swallowSwipeClick"/)
-  assert.match(component, /@click="emit\('preview', index\)"/)
-  assert.match(component, /\.detail-image-wrapper\.paper \{[^}]*touch-action: pan-y pinch-zoom;/)
+  assert.match(component, /@pointerdown="swipeStart" @pointermove="swipeMove"\s+@pointerup="swipeEnd" @pointercancel="swipeCancel" @click\.capture="swallowSwipeClick"/)
+  assert.match(component, /@click="emit\('preview', slide\.index\)"/)
+  assert.match(component, /\.detail-image-wrapper\.swipes \{[^}]*touch-action: pan-y pinch-zoom;/)
   assert.match(fs.readFileSync(uploadFile, 'utf8'), /\.photo-sending \{[^}]*position: absolute;/)
 })
 

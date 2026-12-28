@@ -225,8 +225,8 @@ const lastStyle = { color: '#dc2626', width: 5 }
 
 <script setup lang="ts">
 import HomeworkPageNotes from '@shared/components/data/HomeworkPageNotes.vue'
-import { useBackClose } from '@/composables/useBackClose'
-import { useLeaveGuard } from '@/composables/useLeaveGuard'
+import { useBackClose } from '@shared/composables/useBackClose'
+import { useLeaveGuard } from '@shared/composables/useLeaveGuard'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRef, watch } from 'vue'
 import { useFrameTransform, wheelZoomFactor, type ViewTransform } from '@shared/composables/useFrameTransform'

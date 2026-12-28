@@ -31,6 +31,15 @@ const onError = (event: Event) => {
   if (img.getAttribute('src')) setState(img, 'failed')
 }
 
+/** Asks once more for every tile on the page that failed, for example after its picture did load in the viewer. */
+export function retryFailedImages() {
+  for (const img of document.querySelectorAll<HTMLImageElement>('[data-image-state="failed"] > img[src]')) {
+    if (!sources.has(img)) continue
+    setState(img, 'loading')
+    img.src = img.getAttribute('src')!
+  }
+}
+
 export const vImageState: Directive<HTMLImageElement> = {
   created(img) {
     img.addEventListener('load', onLoad)

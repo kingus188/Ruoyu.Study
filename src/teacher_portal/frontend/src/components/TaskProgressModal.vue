@@ -70,10 +70,11 @@ import EmptyState from '@shared/components/data/EmptyState.vue'
 import HomeworkAssignmentActions from './HomeworkAssignmentActions.vue'
 import HomeworkContextTags from './HomeworkContextTags.vue'
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
-import { ref, watch, computed } from 'vue'
+import { ref, toRef, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type StudentProgress, type HomeworkListItem } from '@/composables/useHomework'
+import { useBackClose } from '@shared/composables/useBackClose'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
@@ -191,6 +192,7 @@ watch(() => props.visible, (newVal) => {
 const handleClose = () => {
   emit('close')
 }
+useBackClose(toRef(props, 'visible'), () => { if (!assignmentActive.value) handleClose() })
 
 const percentOf = (item: StudentProgress): number =>
   item.requiredDays ? Math.min(100, Math.round(item.actualDays / item.requiredDays * 100)) : 0

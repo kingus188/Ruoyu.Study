@@ -36,14 +36,14 @@ const notes = computed(() => {
   flex: none;
   margin-left: auto;
   padding: 0 12px;
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   border-radius: var(--radius-full);
   background: var(--control);
   box-shadow: var(--rim);
   color: #faf9f6;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -58,7 +58,7 @@ const notes = computed(() => {
   color: var(--color-text-primary);
 }
 .page-notes::backdrop { background: rgb(0 0 0 / 45%); }
-header { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 20px; }
+header { border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 20px; }
 h2 { margin: 0; }
 small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--color-text-secondary); }
 ol {
@@ -72,10 +72,12 @@ ol {
   font-size: 16px;
   line-height: 1.6;
 }
-li { border-top: 1px solid var(--color-border); padding: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+li + li { border-top: 1px solid var(--color-border); }
+li { padding: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 li::marker { color: var(--color-text-secondary); font-size: 14px; }
+@media (max-width: 720px) { .notes-trigger { font-size: 12px; } }
 @media (max-width: 360px) {
-  .notes-trigger { padding: 0 8px; font-size: 13px; }
+  .notes-trigger { padding: 0 8px; }
   .notes-trigger span { display: none; }
 }
 </style>

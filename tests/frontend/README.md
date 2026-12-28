@@ -96,18 +96,31 @@ and a check-in.
 ## Image preview gestures
 
 After `npm ci` in the Student frontend, run `node --test tests/frontend/image-preview-gestures.test.cjs`
-from the repository root (no build needed). It executes the real shared `ImagePreview.vue` and
-`useFrameTransform.ts`. A one-finger drag turns the settle transition off. Moves within one frame
-produce a single transform write and never re-render the template. Releasing an unzoomed picture
-recentres it immediately, and a pending frame cannot overwrite that. Pinch zooms around the finger
+from the repository root (no build needed). It executes the real shared `ImagePreview.vue`,
+`useSwipeTrack.ts` and `useFrameTransform.ts`. A one-finger drag moves the row of pictures with the
+finger and turns the settle transition off. Moves within one frame produce a single transform write
+and never re-render the template. A drag towards no picture gives less and less, and a pending frame
+cannot overwrite the way back. A page turns after 64px or a quick flick, unless the finger was on its
+way back. Both pictures stay mounted until the row has arrived. A finger that lands on a moving row
+takes it over where it is. A zoomed picture stops at its edges. A second tap in the same place zooms
+in there, and another two go back. The arrow keys, Home and End turn pages and + − 0 zoom. A swipe may
+start on the pager or the toolbar. A tap that catches a moving row only stops it. Turning the phone keeps
+the zoomed part in the middle. A pinch under 100% springs back. Pinch zooms around the finger
 midpoint, two fingers pan together, and the remaining finger keeps dragging. The toolbar/overlay
-`scale` updates when the gesture ends. The blurred placeholder leaves the DOM after the full image
-loads, and neither the preview nor the Teacher annotation editor uses `backdrop-filter`. A tap or click on the
+`scale` updates when the gesture ends. The original stays with its picture, and the pictures beside
+the current one wait until that has loaded. Neither the preview nor the Teacher annotation editor uses `backdrop-filter`. A tap or click on the
 dark area around the picture closes the preview. Taps on the picture, pans and swipes, pinches
 (even when the last finger lifts over the dark area), long presses, cancelled touches and mouse
 drags released there keep it open. The editor's
 frame-batched pan and pinch are covered in `teacher-annotation-editor.test.cjs`. Stage elements and
 animation frames are controlled stand-ins; real-device smoothness remains a manual phone check.
+
+`node --test tests/frontend/back-close.test.cjs` runs the real `useBackClose.ts` against a small history: Back takes away one open layer at a time, questions and practice windows included.
+
+`node --test tests/frontend/image-preview-slide.test.cjs` executes the real `ImagePreviewSlide.vue` and `MistakePhoto.vue`:
+the small picture stands in at the size of the large one, a failure is reported in place with a
+retry, a slide out of view waits for its turn and tries again when it comes into view, and a picture
+its parent reads itself is asked for once.
 
 ## Exam archive upload progress and viewer paging
 
@@ -117,8 +130,8 @@ from the repository root (no build needed). It executes the real `ExamArchive.vu
 start, the bytes sent and the receipt that stores it; a page kept from an earlier attempt reports only
 the receipt. Saving an exam shows the share of the whole set sent beside the save button, the page
 being sent with its own percentage and the stored pages with a check, then 照片已传完，正在保存…; a
-failed upload keeps the selected pages and hides the progress. A horizontal touch swipe on the viewer
-turns one page and stops at either end; short, mostly vertical, cancelled and second-finger touches
+failed upload keeps the selected pages and hides the progress. The page follows a horizontal touch
+swipe on the viewer, which turns one page and stops at either end; short, mostly vertical, cancelled and second-finger touches
 and mouse drags do not. A click that follows a swipe never acts on the viewer, and that guard ends
 with its gesture. Network, child components and DOM-only APIs are stand-ins;
 `exam-archive.browser.cjs` remains the production-build check.

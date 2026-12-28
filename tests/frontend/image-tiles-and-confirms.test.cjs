@@ -23,10 +23,11 @@ function loadTs(filename, source, resolve, globals = {}) {
   return exports
 }
 
-const { vImageState } = loadTs('imageState.ts', fs.readFileSync(path.join(shared, 'utils/imageState.ts'), 'utf8'), name => {
+const failedTiles = []
+const { vImageState, retryFailedImages } = loadTs('imageState.ts', fs.readFileSync(path.join(shared, 'utils/imageState.ts'), 'utf8'), name => {
   if (name === 'vue') return vue
   throw new Error(`Unexpected import ${name}`)
-})
+}, { document: { querySelectorAll: selector => { assert.equal(selector, '[data-image-state="failed"] > img[src]'); return failedTiles } } })
 
 class FakeImage extends EventTarget {
   constructor(src = '', { complete = false, naturalWidth = 0 } = {}) {
@@ -57,6 +58,21 @@ test('a missing file turns into the calm placeholder, and a new source starts ov
   img.src = '/api/image?path=b.jpg'
   vImageState.updated(img)
   assert.equal(img.state, 'loading', 'switching to another picture loads again')
+  img.dispatchEvent(new Event('load'))
+  assert.equal(img.state, 'loaded')
+})
+
+test('leaving the viewer asks once more for the tiles that failed', () => {
+  const img = new FakeImage('/api/image?path=late.jpg'), foreign = new FakeImage('/elsewhere.jpg')
+  mount(img)
+  img.dispatchEvent(new Event('error'))
+  failedTiles.push(img, foreign)
+  let asked = 0
+  Object.defineProperty(img, 'src', { get: () => '/api/image?path=late.jpg', set: () => { asked++ } })
+  retryFailedImages()
+  assert.equal(asked, 1)
+  assert.equal(img.state, 'loading')
+  assert.equal(foreign.state, undefined, 'a tile this directive does not keep is left alone')
   img.dispatchEvent(new Event('load'))
   assert.equal(img.state, 'loaded')
 })
@@ -131,6 +147,7 @@ function worksheetUpload(files) {
   const scope = vue.effectScope()
   const resolve = name => {
     if (name === 'vue') return { ...vue, onMounted: () => {}, onBeforeUnmount: () => {}, useModel: (props, key) => vue.ref(props[key]) }
+    if (name === '@shared/composables/useLeaveGuard') return { useLeaveGuard() {} }
     if (name.endsWith('.vue')) return { __esModule: true, default: { name } }
     throw new Error(`Unexpected import ${name}`)
   }

@@ -533,7 +533,7 @@ async function screenshot(page, name) {
     await click(page, '[data-tutor-send]'); await settle(page)
     check(chats.at(-1).messages[0].image === 'data:image/png;base64,' + png.toString('base64'), 'actual selected photo bytes reach chat')
     await click(page, '[data-tutor-zoom]'); await page.locator('.image-preview-overlay').waitFor()
-    check(await page.locator('.preview-image-highres').getAttribute('src') === chats.at(-1).messages[0].image, 'a sent photo opens enlarged')
+    check(await page.locator('.is-current .preview-image-highres').getAttribute('src') === chats.at(-1).messages[0].image, 'a sent photo opens enlarged')
     await page.keyboard.press('Escape'); await page.locator('.image-preview-overlay').waitFor({ state: 'detached' })
     check(await page.locator('[data-tutor-leave]').count() === 0 && await page.locator('.tutor-message').count() === 2, 'Escape closes the enlarged photo and keeps the conversation')
     await send(page, 'Explain the units')

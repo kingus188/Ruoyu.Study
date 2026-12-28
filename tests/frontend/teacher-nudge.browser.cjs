@@ -168,6 +168,12 @@ async function rosterFits(page) {
     await page.locator('.global-toast:not(.global-toast-leave-active)', { hasText: '已复制' }).waitFor()
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(`^${student.name}，今天的《每日朗读打卡》打卡还没完成（已打卡 4/10 天），记得完成哦：.+go=homework&student=${student.id}$`))
     await shot(page, 'checkin-drawer')
+    // 打卡详情 opens pictures too, so Back closes it like the other drawers instead of leaving the portal.
+    const address = page.url()
+    await page.evaluate(() => history.back())
+    await page.locator('.task-progress-drawer').waitFor({ state: 'detached' })
+    assert.equal(page.url(), address)
+    assert(await page.locator('.homework-card').first().isVisible())
     await context.close()
 
     assert.deepEqual(errors, [])

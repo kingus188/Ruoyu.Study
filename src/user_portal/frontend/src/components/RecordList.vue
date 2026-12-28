@@ -118,12 +118,14 @@
     />
 
     <RecordDetail
+      ref="recordDetail"
       :visible="showDetail"
       :record="selectedRecord"
       :detail-data="detailData"
       :loading="detailLoading"
       :show-delete="activeCategory === 'pending'"
       :error="archiveError"
+      :preview-index="previewImageIndex"
       @open-exam="id => { closeDetail(); emit('open-exam', id) }"
       @retry="selectedRecord && openDetail(selectedRecord)"
       @close="showImagePreview ? showImagePreview = false : closeDetail()"
@@ -146,6 +148,7 @@
       :detail-data="detailData"
       :loading="detailLoading"
       :show-delete="activeCategory === 'pending'"
+      :preview-index="previewImageIndex"
       @close="closeUploadDetail"
       @delete-image="deleteSingleImage"
       @delete-record="handleDetailDelete"
@@ -176,6 +179,7 @@
       :original-urls="previewOriginalUrls"
       :thumbnail-urls="previewThumbnailUrls"
       :initial-index="previewImageIndex"
+      :return-to="() => showDetail ? recordDetail?.resume() : null"
     />
   </div>
 </template>
@@ -296,6 +300,7 @@ const detailLoading = ref(false)
 const detailData = ref<RecordItem | null>(null)
 const archiveError = ref('')
 let detailRequest = 0
+const recordDetail = ref<InstanceType<typeof RecordDetail> | null>(null)
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
 const previewOriginalUrls = ref<string[]>([])
@@ -706,7 +711,7 @@ const handleReupload = (record: RecordItem) => {
 const openImageViewer = async (item: RecordItem) => {
   if (item.type === 'extraction') return emit('open-extraction', item.id)
   previewOriginalUrls.value = []
-  previewThumbnailUrls.value = []
+  previewThumbnailUrls.value = item.thumbnailUrls || (item.thumbnailUrl ? [item.thumbnailUrl] : [])
   if (item.fullscreenUrls?.length) {
     previewImageUrls.value = item.fullscreenUrls
     previewOriginalUrls.value = item.originalUrls || []

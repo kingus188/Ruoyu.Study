@@ -4,7 +4,7 @@ The student destination 收录 opens 错题本. The 考试档案 section lists a
 
 ## Archive flow
 
-Select one to sixty ordered JPEG/PNG photos directly above the archive. The picker supports drag and drop, page preview, reorder, removal and clearing. Save sends the ordered page receipts with all five metadata fields null. The saved paper opens immediately. 继续上传 opens the next file selection. A failed save keeps the draft for retry.
+Select one to sixty ordered JPEG/PNG photos directly above the archive. The picker supports drag and drop, page preview, reorder, removal and clearing. Save sends the ordered page receipts with all five metadata fields null. The saved paper opens immediately. 继续上传 opens the next file selection. A failed save keeps the draft for retry. Leaving the portal while photos are chosen asks first.
 
 The picker flags duplicate positions before save. A page already archived in an exam links back to the original paper. A page found only in the mistake book can be reused after explicit confirmation. Removing flagged pages is a separate action. No page is silently omitted.
 
@@ -12,7 +12,7 @@ The whole 上传试卷 area opens the photo picker. In detail, the pinned 返回
 
 Each page uses the shared worksheet upload policy. The uploader displays the share of bytes sent, the current page percentage and a check on each stored page. The BFF caps the effective request at 15 MiB. Pages above the storage targets can be normalized on the client or in Emenda; the archive viewer opens the stored version. The portal can read each original independently, including after a related worksheet task has been reviewed or removed. Saving an exam sends no extraction request.
 
-Emenda stores exams, page IDs and private image bytes. The portal verifies the current account-to-student mapping and signs each call with its existing Emenda caller credentials. Near-visible list rows load first-page thumbnails. Horizontal swipes on the inline viewer stop at the first and last pages. The detail and zoom share a medium preview, and 查看原图 requests the selected original. Saving a paper uses an idempotent exam ID and preserves subsequent metadata changes on replay.
+Emenda stores exams, page IDs and private image bytes. The portal verifies the current account-to-student mapping and signs each call with its existing Emenda caller credentials. Near-visible list rows load first-page thumbnails. From 768px the page is sized so that its page numbers and arrows are on the first screen. Horizontal swipes move the pages of the inline viewer and stop at the first and last one. The detail and zoom share a medium preview, and 查看原图 requests the selected original. Saving a paper uses an idempotent exam ID and preserves subsequent metadata changes on replay.
 
 When an analysis exists, the detail can show its result counts. Families can view saved originals regardless of job state. Only trusted integrations can request analysis. There are no learner start, retry or whole-paper reanalysis actions. Confirmed questions use the existing mistake review workflow.
 

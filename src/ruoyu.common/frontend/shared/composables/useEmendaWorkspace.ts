@@ -299,8 +299,17 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   function cropKey(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl') {
     return emendaImageKey(`crop:${version.value}:${question}:${index}`, purpose)
   }
-  async function loadImage(key: string, url: string, generation = epoch, detail = detailEpoch) {
-    if (images.value[key]?.loading || images.value[key]?.url) return
+  /** The last read of each picture: a second caller waits for the answer to one under way. */
+  const reads = new Map<string, Promise<void>>()
+  /** `again` replaces bytes that arrived but could not be shown. */
+  async function loadImage(key: string, url: string, again = false) {
+    const held = images.value[key]?.url
+    if (held && !again) return
+    if (held) { URL.revokeObjectURL(held); urls.delete(held) }
+    if (!images.value[key]?.loading) reads.set(key, readImage(key, url))
+    await reads.get(key)
+  }
+  async function readImage(key: string, url: string, generation = epoch, detail = detailEpoch) {
     images.value = { ...images.value, [key]: { url: '', error: '', loading: true } }
     const pending = images.value[key]
     try {
@@ -310,22 +319,22 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (!response.ok) throw new RequestFailure(response.status)
       const blob = await response.blob()
       if (!isCurrent(generation, detail) || images.value[key] !== pending) return
-      if (!blob.type.startsWith('image/')) throw new RequestFailure(502)
+      if (!blob.size || !blob.type.startsWith('image/')) throw new RequestFailure(502)
       const objectUrl = URL.createObjectURL(blob); urls.add(objectUrl)
       images.value = { ...images.value, [key]: { url: objectUrl, error: '', loading: false } }
     } catch (cause) {
       if (isCurrent(generation, detail) && images.value[key] === pending) images.value = { ...images.value, [key]: { url: '', error: failureText(cause), loading: false } }
     }
   }
-  async function loadCrop(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl') {
+  async function loadCrop(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl', again = false) {
     const view = questions.value.find(q => q.question.id === question)
     const url = view?.images[index]?.links?.[purpose]
-    if (url) await loadImage(cropKey(question, index, purpose), url)
+    if (url) await loadImage(cropKey(question, index, purpose), url, again)
   }
-  async function loadSource(id: string, purpose: EmendaImagePurpose = 'detailUrl') {
+  async function loadSource(id: string, purpose: EmendaImagePurpose = 'detailUrl', again = false) {
     if (props.reviewer && !options.value?.canReadOriginals) return
     const url = selected.value?.sources.find(source => source.id === id)?.links?.[purpose]
-    if (url) await loadImage(emendaImageKey(`source:${id}`, purpose), url)
+    if (url) await loadImage(emendaImageKey(`source:${id}`, purpose), url, again)
   }
   function outsideReviewSubjects(view: EmendaQuestionView) {
     return props.reviewer && options.value?.reviewSubjects?.includes(view.question.subject) === false

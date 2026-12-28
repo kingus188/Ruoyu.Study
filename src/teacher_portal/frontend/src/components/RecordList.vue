@@ -168,16 +168,21 @@
 
     <ImagePreview
       v-model:visible="showImagePreview"
+      v-model:index="previewImageIndex"
       :gallery-gestures="showDetail"
       :image-urls="previewImageUrls"
+      :thumbnail-urls="previewThumbnailUrls"
       :original-urls="previewOriginalUrls"
       :initial-index="previewImageIndex"
+      :return-to="() => showDetail ? recordDetail?.resume() : null"
     />
 
     <RecordDetail
+      ref="recordDetail"
       :visible="showDetail"
       :record="selectedRecord"
       :detail-data="detailData"
+      :preview-index="previewImageIndex"
       :loading="detailLoading" :error="detailError" @retry="selectedRecord && openDetail(selectedRecord)"
       @close="showImagePreview ? showImagePreview = false : closeDetail()"
       @open-preview="openDetailPreview"
@@ -390,9 +395,11 @@ const sectionSubjectName = computed(() => selectedSubject.value == null
   ? '全部学科'
   : enumOptions.value.subjects.find(option => option.value === selectedSubject.value)?.displayName ?? '错题')
 
+const recordDetail = ref<InstanceType<typeof RecordDetail> | null>(null)
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
 const previewOriginalUrls = ref<string[]>([])
+const previewThumbnailUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 const practiceReady = ref(false)
 const practiceProbing = ref(false)
@@ -830,6 +837,7 @@ const openDetail = async (item: RecordItem) => {
 const openDetailPreview = (urls: string[], index: number) => {
   const details = detailData.value
   previewImageUrls.value = (details?.fullscreenUrls || urls).map(url => resolveImageUrl(url) || '')
+  previewThumbnailUrls.value = (details?.thumbnailUrls || []).map(url => resolveImageUrl(url) || '')
   previewOriginalUrls.value = (details?.originalUrls || []).map(url => resolveImageUrl(url) || '')
   previewImageIndex.value = index
   showImagePreview.value = true
@@ -910,6 +918,7 @@ const handleViewProgress = (homeworkId: string, taskTitle = '') => {
 
 const openImageViewer = (item: RecordItem) => {
   const urls = (item.fullscreenUrls || item.imageUrls)?.map(url => resolveImageUrl(url) || '')
+  previewThumbnailUrls.value = item.thumbnailUrl ? [resolveImageUrl(item.thumbnailUrl) || ''] : []
   previewOriginalUrls.value = (item.originalUrls || []).map(url => resolveImageUrl(url) || '')
   previewImageUrls.value = urls && urls.length > 0 ? urls : [item.imageUrl || '']
   previewImageIndex.value = 0
