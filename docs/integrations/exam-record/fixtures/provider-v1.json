@@ -1,0 +1,1672 @@
+{
+  "contractId": "ruoyu.study/exam-record/v1",
+  "contractVersion": 1,
+  "artifact": "emenda exam record MCP provider fixture v1",
+  "synthetic": true,
+  "notes": [
+    "This file is a contract fixture, not a test implementation.",
+    "Cases pair with consumer-v1.json by matching contractId and caseId.",
+    "steps arrays represent ordered dispatches of one logical staged save.",
+    "All identifiers, answers, timestamps and digests are synthetic; no real student material is present."
+  ],
+  "provider": {
+    "key": "emenda",
+    "descriptorContractVersion": 1,
+    "operations": [
+      {
+        "name": "get_exam_record",
+        "version": 1,
+        "permission": "emenda_get_exam_record",
+        "effect": "read",
+        "maxRequestBytes": 60000,
+        "timeoutSeconds": 45,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "examId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "requestId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "payload": {
+              "type": "string",
+              "maxLength": 48000,
+              "description": "JSON object for the operation, encoded as a string. Omit identity and scope fields."
+            }
+          },
+          "required": [
+            "examId",
+            "requestId",
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "validate_exam_record",
+        "version": 1,
+        "permission": "emenda_validate_exam_record",
+        "effect": "read",
+        "maxRequestBytes": 60000,
+        "timeoutSeconds": 45,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "examId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "requestId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "payload": {
+              "type": "string",
+              "maxLength": 48000,
+              "description": "JSON object for the operation, encoded as a string. Omit identity and scope fields."
+            }
+          },
+          "required": [
+            "examId",
+            "requestId",
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "save_exam_record",
+        "version": 1,
+        "permission": "emenda_save_exam_record",
+        "effect": "write",
+        "maxRequestBytes": 60000,
+        "timeoutSeconds": 45,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "examId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "requestId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "payload": {
+              "type": "string",
+              "maxLength": 48000,
+              "description": "JSON object for the operation, encoded as a string. Omit identity and scope fields."
+            }
+          },
+          "required": [
+            "examId",
+            "requestId",
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "existingOperationNotes": [
+      "The existing emenda.exam.v1.json operations and the four legacy aliases are unchanged.",
+      "The existing submit_exam_mistakes payload gains only the optional recordReference member."
+    ]
+  },
+  "cases": [
+    {
+      "caseId": "tool-only-read-empty",
+      "polarity": "positive",
+      "scenario": "Provider returns the empty record state with rules, format, guidance digest, evidence baseline and work plan.",
+      "operation": {
+        "name": "get_exam_record",
+        "publicName": "emenda_get_exam_record",
+        "permission": "emenda_get_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "get_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000001.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000001.50000000-0000-4000-8000-000000000001.44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "payloadDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000001",
+          "payload": "{}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_get_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "recordState": "empty",
+        "evidenceBaseline": {
+          "digest": "068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7",
+          "pages": [
+            {
+              "pageId": "a0000000-0000-4000-8000-000000000001",
+              "order": 1,
+              "sourceVersion": "archive-v1",
+              "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "role": "question",
+              "availability": "available"
+            },
+            {
+              "pageId": "a0000000-0000-4000-8000-000000000002",
+              "order": 2,
+              "sourceVersion": "archive-v1",
+              "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "role": "answer_card",
+              "availability": "available"
+            }
+          ]
+        },
+        "workPlan": {
+          "steps": [
+            {
+              "order": 1,
+              "operation": "emenda_get_exam_record",
+              "view": "pages",
+              "purpose": "Inspect the authorized archive pages and the evidence baseline."
+            },
+            {
+              "order": 2,
+              "operation": "emenda_validate_exam_record",
+              "purpose": "Preflight a scoped delta against the current baseline."
+            },
+            {
+              "order": 3,
+              "operation": "emenda_save_exam_record",
+              "purpose": "Save scoped additions or explicit corrections and return a receipt."
+            }
+          ]
+        }
+      },
+      "assertions": [
+        "No extraction job, version or report is required.",
+        "rules discovery and supported format come from versions; guidanceBundle digest is returned even without a skill package."
+      ]
+    },
+    {
+      "caseId": "no-extraction-version-save",
+      "polarity": "positive",
+      "scenario": "Provider commits a direct scoped save from an empty baseline and returns a verifiable receipt.",
+      "operation": {
+        "name": "save_exam_record",
+        "publicName": "emenda_save_exam_record",
+        "permission": "emenda_save_exam_record",
+        "effect": "write"
+      },
+      "privateRequest": {
+        "operationHeader": "save_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000003.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000002.50000000-0000-4000-8000-000000000002.9e15e0f2b48dde61040ea609ba55ca432869bad04a3998eb7ba3bc91ed17a481",
+        "payloadDigest": "9e15e0f2b48dde61040ea609ba55ca432869bad04a3998eb7ba3bc91ed17a481",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000002",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"requestKey\":\"60000000-0000-4000-8000-000000000001\",\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-1\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"paperSection\":{\"value\":\"A\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"printedNumber\":{\"value\":\"1\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"responsePositions\":[{\"ref\":\"q1.r1\",\"printedLabel\":{\"value\":\"(1)\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"response\":{\"state\":{\"value\":\"answered\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"finalAnswer\":{\"value\":\"x = 4\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]}}}]}]},\"compatibility\":{\"documentFormatVersions\":[1],\"ruleCatalogVersions\":[\"2026-12-01\"]}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_save_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "outcome": "committed",
+        "receipt": {
+          "requestKey": "60000000-0000-4000-8000-000000000001",
+          "operation": "emenda_save_exam_record",
+          "revision": 1,
+          "formatVersion": 1,
+          "digest": "9999999999999999999999999999999999999999999999999999999999999999",
+          "requestDigest": "9e15e0f2b48dde61040ea609ba55ca432869bad04a3998eb7ba3bc91ed17a481",
+          "changed": true,
+          "outcomes": [
+            {
+              "ref": "q1",
+              "kind": "question",
+              "outcome": "created",
+              "stableId": "sid-q1"
+            },
+            {
+              "ref": "q1.r1",
+              "kind": "responsePosition",
+              "outcome": "created",
+              "stableId": "sid-q1-r1"
+            }
+          ],
+          "savedScope": {
+            "recordContextFields": [],
+            "evidenceIds": [
+              "ev-1"
+            ],
+            "questionRefs": [
+              "q1"
+            ]
+          },
+          "reconciliation": {
+            "status": "not_applicable",
+            "summary": []
+          },
+          "remainingGaps": [],
+          "completedAt": "2026-12-28T00:00:00Z"
+        },
+        "findings": []
+      },
+      "assertions": [
+        "expectedRevision 0 with no prior preview succeeds; skipping preview does not bypass rules.",
+        "The receipt reports actual revision, snapshot digest, request digest, changed flag, per-reference outcomes, saved scope, score reconciliation and remaining gaps without echoing the paper.",
+        "A replay with the same requestKey and identical content returns the original receipt; changed content fails with request_conflict."
+      ]
+    },
+    {
+      "caseId": "no-mistakes-validate",
+      "polarity": "positive",
+      "scenario": "Provider preflight accepts an all-correct partial scope with no candidate links.",
+      "operation": {
+        "name": "validate_exam_record",
+        "publicName": "emenda_validate_exam_record",
+        "permission": "emenda_validate_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "validate_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000002.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000003.50000000-0000-4000-8000-000000000003.3cd18caaa2cb492aa6e5f146ba7d991ff5bb813c969b1646997c2f570060f063",
+        "payloadDigest": "3cd18caaa2cb492aa6e5f146ba7d991ff5bb813c969b1646997c2f570060f063",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000003",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-1\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"locator\":{\"kind\":\"page\"}},{\"id\":\"ev-2\",\"pageId\":\"a0000000-0000-4000-8000-000000000002\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"paperSection\":{\"value\":\"A\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"printedNumber\":{\"value\":\"1\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"maximumScore\":{\"value\":2,\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"responsePositions\":[{\"ref\":\"q1.r1\",\"printedLabel\":{\"value\":\"(1)\",\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]},\"response\":{\"state\":{\"value\":\"answered\",\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]},\"finalAnswer\":{\"value\":\"x = 4\",\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]}},\"originalMarking\":[{\"id\":\"m1\",\"value\":{\"value\":2,\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]},\"maximum\":{\"value\":2,\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]},\"basis\":{\"value\":\"recorded\",\"origin\":\"transcription\",\"evidence\":[\"ev-2\"]}}]}]}]},\"compatibility\":{\"documentFormatVersions\":[1],\"ruleCatalogVersions\":[\"2026-12-01\"]}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_validate_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "expectedRevision": 0,
+        "baselineDigest": "068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7",
+        "outcome": "accepted",
+        "references": [
+          {
+            "ref": "q1",
+            "kind": "question",
+            "predictedOutcome": "new"
+          },
+          {
+            "ref": "q1.r1",
+            "kind": "responsePosition",
+            "predictedOutcome": "new"
+          }
+        ],
+        "normalizedChanges": {
+          "recordContextFields": [],
+          "evidenceIds": [
+            "ev-1",
+            "ev-2"
+          ],
+          "questions": [
+            {
+              "ref": "q1",
+              "paperSection": {
+                "value": "A",
+                "origin": "transcription",
+                "evidence": [
+                  "ev-1"
+                ]
+              },
+              "printedNumber": {
+                "value": "1",
+                "origin": "transcription",
+                "evidence": [
+                  "ev-1"
+                ]
+              },
+              "maximumScore": {
+                "value": 2,
+                "origin": "transcription",
+                "evidence": [
+                  "ev-1"
+                ]
+              },
+              "responsePositions": [
+                {
+                  "ref": "q1.r1",
+                  "printedLabel": {
+                    "value": "(1)",
+                    "origin": "transcription",
+                    "evidence": [
+                      "ev-2"
+                    ]
+                  },
+                  "response": {
+                    "state": {
+                      "value": "answered",
+                      "origin": "transcription",
+                      "evidence": [
+                        "ev-2"
+                      ]
+                    },
+                    "finalAnswer": {
+                      "value": "x = 4",
+                      "origin": "transcription",
+                      "evidence": [
+                        "ev-2"
+                      ]
+                    }
+                  },
+                  "originalMarking": [
+                    {
+                      "id": "m1",
+                      "value": {
+                        "value": 2,
+                        "origin": "transcription",
+                        "evidence": [
+                          "ev-2"
+                        ]
+                      },
+                      "maximum": {
+                        "value": 2,
+                        "origin": "transcription",
+                        "evidence": [
+                          "ev-1"
+                        ]
+                      },
+                      "basis": {
+                        "value": "recorded",
+                        "origin": "transcription",
+                        "evidence": [
+                          "ev-2"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "inferredGroups": [],
+        "coverage": {
+          "basis": "declared_inventory",
+          "pages": {
+            "total": 2,
+            "covered": 2,
+            "gaps": []
+          },
+          "questions": {
+            "total": 1,
+            "covered": 1,
+            "gaps": []
+          },
+          "answerAreas": {
+            "total": 1,
+            "covered": 1,
+            "gaps": []
+          },
+          "evaluation": {
+            "total": 1,
+            "covered": 1,
+            "gaps": []
+          }
+        },
+        "pendingItems": [],
+        "findings": []
+      },
+      "assertions": [
+        "Preflight is side-effect-free: no record, revision, staging session or write receipt.",
+        "externalLinks is omitted and means no link is recorded.",
+        "Preflight and commit apply the same evidence checks and reconciliation decisions."
+      ]
+    },
+    {
+      "caseId": "older-client-legacy-context",
+      "polarity": "positive",
+      "scenario": "Existing legacy analysis context remains unchanged by the record capability.",
+      "operation": {
+        "name": "get_exam_analysis_context",
+        "publicName": "emenda_get_exam_analysis_context",
+        "permission": "emenda_get_exam_analysis_context",
+        "effect": "read",
+        "existingContract": "unchanged"
+      },
+      "privateRequest": {
+        "operationHeader": "get_exam_analysis_context",
+        "delegation": "v1.30000000-0000-4000-8000-000000000005.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000004.50000000-0000-4000-8000-000000000004.44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "payloadDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000004",
+          "payload": "{}"
+        }
+      },
+      "providerResult": {
+        "kind": "invariant",
+        "existingOperation": "get_exam_analysis_context",
+        "recordMembersAbsent": true,
+        "mustNotContain": [
+          "recordState",
+          "revision",
+          "coverage",
+          "outstanding",
+          "unresolvedAlignments",
+          "appliedRules",
+          "recordedGuidance"
+        ]
+      },
+      "assertions": [
+        "The existing operation and its response contract are byte-for-byte unchanged.",
+        "The provider never delegates a private read for a legacy context call and injects no private fields.",
+        "The record capability is optional and requires no change to old clients or existing grants."
+      ]
+    },
+    {
+      "caseId": "read-question-slice-pinned",
+      "polarity": "positive",
+      "scenario": "Provider returns a revision-pinned question slice with identity, lineage, alignment, links and evidence markers.",
+      "operation": {
+        "name": "get_exam_record",
+        "publicName": "emenda_get_exam_record",
+        "permission": "emenda_get_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "get_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000001.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000005.50000000-0000-4000-8000-000000000005.556ab7c3658864a1ae148629df678dfa5c82e9ba03ffd3dd3d2637ca8c2079ea",
+        "payloadDigest": "556ab7c3658864a1ae148629df678dfa5c82e9ba03ffd3dd3d2637ca8c2079ea",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000005",
+          "payload": "{\"view\":\"questions\",\"revision\":2}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_get_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "recordState": "available",
+        "view": "questions",
+        "revision": 2,
+        "slice": {
+          "questions": [
+            {
+              "ref": "q1",
+              "stableId": "sid-q1",
+              "paperSection": {
+                "value": "B",
+                "origin": "transcription",
+                "status": "unverified",
+                "evidence": [
+                  "ev-page-1"
+                ],
+                "recordedBy": {
+                  "role": "agent",
+                  "ref": "agent:demo-reader"
+                },
+                "recordedAt": "2026-12-20T10:00:00Z"
+              },
+              "printedNumber": {
+                "value": "5",
+                "origin": "transcription",
+                "status": "unverified",
+                "evidence": [
+                  "ev-page-1"
+                ],
+                "recordedBy": {
+                  "role": "agent",
+                  "ref": "agent:demo-reader"
+                },
+                "recordedAt": "2026-12-20T10:00:00Z"
+              },
+              "externalLinks": [
+                {
+                  "value": {
+                    "kind": "question",
+                    "targetId": "extraction-q-demo-01",
+                    "targetVersion": "1"
+                  },
+                  "origin": "original_evidence",
+                  "status": "verified",
+                  "evidence": [
+                    "ev-page-1"
+                  ],
+                  "recordedBy": {
+                    "role": "service",
+                    "ref": "service:emenda-record"
+                  },
+                  "recordedAt": "2026-12-20T10:00:00Z"
+                }
+              ],
+              "responsePositions": [
+                {
+                  "ref": "q1.r1",
+                  "stableId": "sid-q1-r1",
+                  "lineage": {
+                    "predecessors": [
+                      {
+                        "kind": "split",
+                        "stableId": "sid-q1-r0",
+                        "evidence": [
+                          "ev-crop-1a"
+                        ]
+                      }
+                    ]
+                  },
+                  "printedLabel": {
+                    "value": "(3) upper",
+                    "origin": "transcription",
+                    "status": "unverified",
+                    "evidence": [
+                      "ev-crop-1a"
+                    ],
+                    "recordedBy": {
+                      "role": "agent",
+                      "ref": "agent:demo-reader"
+                    },
+                    "recordedAt": "2026-12-20T10:00:00Z"
+                  },
+                  "response": {
+                    "state": {
+                      "value": "answered",
+                      "origin": "transcription",
+                      "status": "unverified",
+                      "evidence": [
+                        "ev-crop-1a"
+                      ],
+                      "recordedBy": {
+                        "role": "agent",
+                        "ref": "agent:demo-reader"
+                      },
+                      "recordedAt": "2026-12-20T10:00:00Z"
+                    },
+                    "finalAnswer": {
+                      "value": "x = 4",
+                      "origin": "transcription",
+                      "status": "unverified",
+                      "evidence": [
+                        "ev-crop-1a"
+                      ],
+                      "recordedBy": {
+                        "role": "agent",
+                        "ref": "agent:demo-reader"
+                      },
+                      "recordedAt": "2026-12-20T10:00:00Z"
+                    }
+                  }
+                },
+                {
+                  "ref": "q1.r2",
+                  "stableId": "sid-q1-r2",
+                  "printedLabel": {
+                    "value": "(3) lower",
+                    "origin": "transcription",
+                    "status": "unverified",
+                    "evidence": [
+                      "ev-missing-1"
+                    ],
+                    "recordedBy": {
+                      "role": "agent",
+                      "ref": "agent:demo-reader"
+                    },
+                    "recordedAt": "2026-12-20T10:00:00Z"
+                  },
+                  "response": {
+                    "state": {
+                      "value": "pending",
+                      "origin": "transcription",
+                      "status": "unverified",
+                      "evidence": [
+                        "ev-coarse-1"
+                      ],
+                      "recordedBy": {
+                        "role": "agent",
+                        "ref": "agent:demo-reader"
+                      },
+                      "recordedAt": "2026-12-20T10:00:00Z"
+                    },
+                    "finalAnswer": {
+                      "value": "6",
+                      "origin": "transcription",
+                      "status": "unverified",
+                      "evidence": [
+                        "ev-coarse-1"
+                      ],
+                      "recordedBy": {
+                        "role": "agent",
+                        "ref": "agent:demo-reader"
+                      },
+                      "recordedAt": "2026-12-20T10:00:00Z"
+                    }
+                  },
+                  "unresolvedAlignment": {
+                    "reason": "missing_source",
+                    "sources": [
+                      "ev-missing-1"
+                    ],
+                    "note": "The cited source area is unavailable, so the boundary cannot be established."
+                  }
+                }
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "id": "ev-page-1",
+              "pageId": "a0000000-0000-4000-8000-000000000001",
+              "sourceVersion": "archive-v1",
+              "sourceDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "locator": {
+                "kind": "page"
+              },
+              "approximate": false,
+              "availability": "available"
+            },
+            {
+              "id": "ev-coarse-1",
+              "pageId": "a0000000-0000-4000-8000-000000000001",
+              "sourceVersion": "archive-v1",
+              "sourceDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "locator": {
+                "kind": "coarse_region",
+                "region": {
+                  "x": 0.1,
+                  "y": 0.6,
+                  "width": 0.5,
+                  "height": 0.2
+                }
+              },
+              "approximate": true,
+              "availability": "available"
+            },
+            {
+              "id": "ev-crop-1a",
+              "pageId": "a0000000-0000-4000-8000-000000000002",
+              "sourceVersion": "archive-v1",
+              "sourceDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "locator": {
+                "kind": "verified_crop",
+                "region": {
+                  "x": 0.1,
+                  "y": 0.2,
+                  "width": 0.3,
+                  "height": 0.1
+                },
+                "regionId": "b0000000-0000-4000-8000-000000000001",
+                "cropDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              },
+              "approximate": false,
+              "availability": "available"
+            },
+            {
+              "id": "ev-missing-1",
+              "pageId": "a0000000-0000-4000-8000-000000000003",
+              "sourceVersion": "archive-v1",
+              "sourceDigest": "3333333333333333333333333333333333333333333333333333333333333333",
+              "locator": {
+                "kind": "page"
+              },
+              "approximate": false,
+              "availability": "unavailable",
+              "availabilityReason": "source_missing"
+            }
+          ]
+        }
+      },
+      "assertions": [
+        "stableId is service-issued; lineage is present on q1.r1; unresolvedAlignment is present on q1.r2; omitted lineage is unknown.",
+        "externalLinks is present on q1 with a verified question link; omitted externalLinks on q1.r1 means no link is recorded.",
+        "ev-coarse-1 carries approximate: true; ev-missing-1 carries availability: unavailable with availabilityReason source_missing.",
+        "Pages and evidence annotations are read-projection metadata, never authored in delta."
+      ]
+    },
+    {
+      "caseId": "preflight-stale-evidence",
+      "polarity": "negative",
+      "scenario": "Provider preflight rejects stale evidence with an actionable finding.",
+      "operation": {
+        "name": "validate_exam_record",
+        "publicName": "emenda_validate_exam_record",
+        "permission": "emenda_validate_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "validate_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000002.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000006.50000000-0000-4000-8000-000000000006.c06cccbad949b0078e7941d6b919c4f6809642012a010ae604a230ab0c80b618",
+        "payloadDigest": "c06cccbad949b0078e7941d6b919c4f6809642012a010ae604a230ab0c80b618",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000006",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-stale\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"paperSection\":{\"value\":\"A\",\"origin\":\"transcription\",\"evidence\":[\"ev-stale\"]}}]}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_validate_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "expectedRevision": 0,
+        "baselineDigest": "068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7",
+        "outcome": "rejected",
+        "findings": [
+          {
+            "code": "stale_evidence",
+            "severity": "error",
+            "ruleId": "example.exam-record.stale_evidence",
+            "ruleVersion": "2026-12-01",
+            "pointer": "/delta/evidence/0/sourceDigest",
+            "location": {
+              "pageId": "a0000000-0000-4000-8000-000000000001",
+              "evidenceId": "ev-stale"
+            },
+            "repair": "Reload emenda_get_exam_record and resubmit evidence that matches the current evidence baseline."
+          }
+        ]
+      },
+      "assertions": [
+        "stale_evidence carries severity error, ruleId, ruleVersion, field and location pointers and repair advice.",
+        "No diff, record, revision or staging session is created."
+      ]
+    },
+    {
+      "caseId": "preflight-duplicate-groups",
+      "polarity": "negative",
+      "scenario": "Provider preflight rejects duplicate scoring groups.",
+      "operation": {
+        "name": "validate_exam_record",
+        "publicName": "emenda_validate_exam_record",
+        "permission": "emenda_validate_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "validate_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000002.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000007.50000000-0000-4000-8000-000000000007.eb0546b67853a3842798b02f41e90617bda09e4c509b6e3fbea5193f28f0e277",
+        "payloadDigest": "eb0546b67853a3842798b02f41e90617bda09e4c509b6e3fbea5193f28f0e277",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000007",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-1\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"responsePositions\":[{\"ref\":\"q1.r1\",\"response\":{\"state\":{\"value\":\"answered\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]}}}],\"scoreGroups\":[{\"id\":\"g1\",\"members\":[\"q1.r1\"]},{\"id\":\"g2\",\"members\":[\"q1.r1\"]}]}]}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_validate_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "expectedRevision": 0,
+        "baselineDigest": "068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7",
+        "outcome": "rejected",
+        "findings": [
+          {
+            "code": "duplicate_group",
+            "severity": "error",
+            "ruleId": "example.exam-record.duplicate_group",
+            "ruleVersion": "2026-12-01",
+            "pointer": "/delta/questions/0/scoreGroups/1",
+            "location": {
+              "container": "q1"
+            },
+            "repair": "Merge the duplicate score groups into one group or remove the repeated member so each position is counted once."
+          }
+        ]
+      },
+      "assertions": [
+        "duplicate_group carries severity error, scoped pointers and repair advice.",
+        "Each response position and shared mark is counted once."
+      ]
+    },
+    {
+      "caseId": "save-untrusted-field",
+      "polarity": "negative",
+      "scenario": "Provider independently rejects nested identity and service-owned fields.",
+      "operation": {
+        "name": "save_exam_record",
+        "publicName": "emenda_save_exam_record",
+        "permission": "emenda_save_exam_record",
+        "effect": "write"
+      },
+      "defenseInDepth": true,
+      "privateRequest": {
+        "operationHeader": "save_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000003.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000008.50000000-0000-4000-8000-000000000008.608dadd516ac364650b16327554b0bc9dcbcd3d1ac4abff842bbca72fb1a5f34",
+        "payloadDigest": "608dadd516ac364650b16327554b0bc9dcbcd3d1ac4abff842bbca72fb1a5f34",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000008",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"requestKey\":\"60000000-0000-4000-8000-000000000008\",\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"evidence\":[{\"id\":\"ev-1\",\"pageId\":\"a0000000-0000-4000-8000-000000000001\",\"sourceVersion\":\"archive-v1\",\"sourceDigest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"locator\":{\"kind\":\"page\"}}],\"questions\":[{\"ref\":\"q1\",\"learnerId\":\"synthetic-learner\",\"response\":{\"state\":{\"value\":\"answered\",\"origin\":\"transcription\",\"evidence\":[\"ev-1\"]}}}]}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_save_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "error": {
+          "code": "untrusted_field",
+          "severity": "error",
+          "ruleId": "ruoyu.exam-record/untrusted_field",
+          "ruleVersion": "1",
+          "pointer": "/delta/questions/0/learnerId",
+          "repair": "Remove identity and service-owned fields from the payload; the gateway and provider supply identity and provenance from trusted context."
+        }
+      },
+      "assertions": [
+        "The provider rejects banned identity members and service-owned provenance fields if a request reaches it.",
+        "No revision, staging session or receipt is created."
+      ]
+    },
+    {
+      "caseId": "preflight-incomplete-coverage",
+      "polarity": "negative",
+      "scenario": "Provider accepts a declared-but-uncaptured scope with explicit gaps and a safe warning.",
+      "operation": {
+        "name": "validate_exam_record",
+        "publicName": "emenda_validate_exam_record",
+        "permission": "emenda_validate_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "validate_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000002.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000009.50000000-0000-4000-8000-000000000009.0ea785940f80925a1c4d3f86644aa4679d3f6001fd55dc62c3a92cc1ad9979dc",
+        "payloadDigest": "0ea785940f80925a1c4d3f86644aa4679d3f6001fd55dc62c3a92cc1ad9979dc",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000009",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"questions\":[{\"ref\":\"q1\",\"responsePositions\":[{\"ref\":\"q1.r1\",\"response\":{}}]}]}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_validate_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "expectedRevision": 0,
+        "baselineDigest": "068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7",
+        "outcome": "accepted_with_gaps",
+        "references": [
+          {
+            "ref": "q1",
+            "kind": "question",
+            "predictedOutcome": "new"
+          },
+          {
+            "ref": "q1.r1",
+            "kind": "responsePosition",
+            "predictedOutcome": "new"
+          }
+        ],
+        "normalizedChanges": {
+          "recordContextFields": [],
+          "evidenceIds": [],
+          "questions": [
+            {
+              "ref": "q1",
+              "responsePositions": [
+                {
+                  "ref": "q1.r1",
+                  "response": {}
+                }
+              ]
+            }
+          ]
+        },
+        "inferredGroups": [],
+        "coverage": {
+          "basis": "declared_inventory",
+          "pages": {
+            "total": 2,
+            "covered": 0,
+            "gaps": [
+              {
+                "kind": "unchecked",
+                "count": 2
+              }
+            ]
+          },
+          "questions": {
+            "total": 1,
+            "covered": 0,
+            "gaps": [
+              {
+                "kind": "unchecked",
+                "count": 1
+              }
+            ]
+          },
+          "answerAreas": {
+            "total": 1,
+            "covered": 0,
+            "gaps": [
+              {
+                "kind": "unchecked",
+                "count": 1
+              }
+            ]
+          },
+          "evaluation": {
+            "total": 1,
+            "covered": 0,
+            "gaps": [
+              {
+                "kind": "unchecked",
+                "count": 1
+              }
+            ]
+          }
+        },
+        "pendingItems": [],
+        "findings": [
+          {
+            "code": "incomplete_coverage",
+            "severity": "warning",
+            "ruleId": "example.exam-record.incomplete_coverage",
+            "ruleVersion": "2026-12-01",
+            "pointer": "/delta/questions/0",
+            "repair": "Continue an incremental capture for the declared containers; leave coverage gaps visible and never drop facts to satisfy a limit."
+          }
+        ]
+      },
+      "assertions": [
+        "Coverage totals equal declared containers: 2 pages, 1 question, 1 response position, 1 evaluation unit.",
+        "incomplete_coverage is a warning; acceptable gaps remain visible and do not become errors.",
+        "No record, revision, staging session or receipt is created."
+      ]
+    },
+    {
+      "caseId": "preflight-compound-missing-read",
+      "polarity": "negative",
+      "scenario": "Provider independently denies a request whose scope is not authorized for the learner.",
+      "operation": {
+        "name": "validate_exam_record",
+        "publicName": "emenda_validate_exam_record",
+        "permission": "emenda_validate_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "validate_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000002.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000010.50000000-0000-4000-8000-000000000010.0ea785940f80925a1c4d3f86644aa4679d3f6001fd55dc62c3a92cc1ad9979dc",
+        "payloadDigest": "0ea785940f80925a1c4d3f86644aa4679d3f6001fd55dc62c3a92cc1ad9979dc",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000010",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"questions\":[{\"ref\":\"q1\",\"responsePositions\":[{\"ref\":\"q1.r1\",\"response\":{}}]}]}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_validate_exam_record",
+        "error": {
+          "code": "record_unavailable",
+          "severity": "error",
+          "ruleId": "ruoyu.exam-record/record_unavailable",
+          "ruleVersion": "1",
+          "pointer": "/",
+          "repair": "The operation is unavailable for the current grant and scope."
+        }
+      },
+      "assertions": [
+        "The provider verifies operation and scope itself and never trusts caller claims or infers unrelated grants.",
+        "The safe denial reveals no private state."
+      ]
+    },
+    {
+      "caseId": "save-receipt-other-actor",
+      "polarity": "negative",
+      "scenario": "Provider returns the same not-found outcome for another actor's receipt key as for an unknown key.",
+      "operation": {
+        "name": "save_exam_record",
+        "publicName": "emenda_save_exam_record",
+        "permission": "emenda_save_exam_record",
+        "effect": "write"
+      },
+      "privateRequest": {
+        "operationHeader": "save_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000006.40000000-0000-4000-8000-000000000002.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000012.50000000-0000-4000-8000-000000000012.30e43e0e39049325da943f759982b822ea0d5cca6348df3a4c7ed38d92f90104",
+        "payloadDigest": "30e43e0e39049325da943f759982b822ea0d5cca6348df3a4c7ed38d92f90104",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000012",
+          "payload": "{\"stage\":\"receipt\",\"requestKey\":\"60000000-0000-4000-8000-000000000001\"}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_save_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "error": {
+          "code": "receipt_not_found",
+          "severity": "error",
+          "ruleId": "ruoyu.exam-record/receipt_not_found",
+          "ruleVersion": "1",
+          "pointer": "/requestKey",
+          "repair": "Use the receipt key from your own authorized request, or read the current revision with emenda_get_exam_record."
+        }
+      },
+      "assertions": [
+        "Receipt lookup is scoped to the actor's own authorized receipts.",
+        "No receipt details, existence confirmation or private state is returned."
+      ]
+    },
+    {
+      "caseId": "candidate-reference-with-write",
+      "polarity": "positive",
+      "scenario": "Existing candidate submission with an optional record position reference links once and returns no private state.",
+      "operation": {
+        "name": "submit_exam_mistakes",
+        "publicName": "emenda_submit_exam_mistakes",
+        "permission": "emenda_submit_exam_mistakes",
+        "effect": "write",
+        "existingContract": "unchanged",
+        "additivePayloadMember": "recordReference"
+      },
+      "privateRequest": {
+        "operationHeader": "submit_exam_mistakes",
+        "delegation": "v1.30000000-0000-4000-8000-000000000004.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000014.50000000-0000-4000-8000-000000000014.f71597386db2ec52b4d72c90685e1cfa8883bf030aa4adcee2de273edfa14ff0",
+        "payloadDigest": "f71597386db2ec52b4d72c90685e1cfa8883bf030aa4adcee2de273edfa14ff0",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000014",
+          "payload": "{\"expectedVersion\":1,\"fingerprint\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"recordReference\":{\"stableId\":\"sid-q1-r1\",\"revision\":2},\"questions\":[{\"questionId\":\"70000000-0000-4000-8000-000000000001\",\"statement\":\"Solve x + 2 = 6.\",\"studentAnswer\":\"x = 2\",\"referenceAnswer\":\"x = 4\",\"explanation\":\"Subtract 2 from both sides.\",\"evidence\":\"The response writes x = 2 instead of 4.\",\"outcome\":\"incorrect\",\"regions\":[{\"sourceId\":\"a0000000-0000-4000-8000-000000000001\",\"x0\":0.1,\"y0\":0.2,\"x1\":0.6,\"y1\":0.4}]}]}"
+        }
+      },
+      "providerResult": {
+        "version": 1,
+        "submitted": 1,
+        "pending": 1,
+        "recordAssociation": {
+          "state": "linked"
+        }
+      },
+      "assertions": [
+        "recordReference is {stableId, revision} and names an existing response position in the authorized record revision.",
+        "The response adds only recordAssociation and returns no record content, coverage, gap, pending status or private fragments.",
+        "Required compound grants are candidate submission plus record write; no private read grant is involved or granted."
+      ]
+    },
+    {
+      "caseId": "save-staged-chunks-and-receipt",
+      "polarity": "positive",
+      "scenario": "Provider stages one bounded chunk, commits the complete body and returns the receipt on lookup.",
+      "operation": {
+        "name": "save_exam_record",
+        "publicName": "emenda_save_exam_record",
+        "permission": "emenda_save_exam_record",
+        "effect": "write"
+      },
+      "steps": [
+        {
+          "privateRequest": {
+            "operationHeader": "save_exam_record",
+            "delegation": "v1.30000000-0000-4000-8000-000000000003.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000020.50000000-0000-4000-8000-000000000020.d13a820db72e08a3380a8d95813aaabd28bed02b87575165b1af26372f11682f",
+            "payloadDigest": "d13a820db72e08a3380a8d95813aaabd28bed02b87575165b1af26372f11682f",
+            "arguments": {
+              "examId": "10000000-0000-4000-8000-000000000001",
+              "requestId": "20000000-0000-4000-8000-000000000020",
+              "payload": "{\"stage\":\"begin\",\"expectedRevision\":0,\"formatVersion\":1,\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"length\":523,\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\",\"compatibility\":{\"documentFormatVersions\":[1],\"ruleCatalogVersions\":[\"2026-12-01\"]}}"
+            }
+          },
+          "providerResult": {
+            "contractId": "ruoyu.study/exam-record/v1",
+            "operation": "emenda_save_exam_record",
+            "versions": {
+              "contract": {
+                "id": "ruoyu.study/exam-record/v1",
+                "version": 1
+              },
+              "documentFormat": {
+                "current": 1,
+                "supported": [
+                  1
+                ]
+              },
+              "ruleCatalog": {
+                "current": {
+                  "version": "2026-12-01",
+                  "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                }
+              },
+              "guidanceBundle": {
+                "name": "emenda-exam-records",
+                "version": "1.0.0",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+              }
+            },
+            "stage": "session",
+            "requestKey": "60000000-0000-4000-8000-000000000002",
+            "expiresAt": "2026-12-28T00:30:00Z",
+            "maxBodyBytes": 4194304,
+            "maxPartBytes": 24576
+          }
+        },
+        {
+          "privateRequest": {
+            "operationHeader": "save_exam_record",
+            "delegation": "v1.30000000-0000-4000-8000-000000000003.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000020.50000000-0000-4000-8000-000000000021.c15ceeee559acf735f3630da074b0a9e07f33cf017c1f3f07fa91e1a1467d686",
+            "payloadDigest": "c15ceeee559acf735f3630da074b0a9e07f33cf017c1f3f07fa91e1a1467d686",
+            "arguments": {
+              "examId": "10000000-0000-4000-8000-000000000001",
+              "requestId": "20000000-0000-4000-8000-000000000020",
+              "payload": "{\"stage\":\"part\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"part\":0,\"data\":\"eyJldmlkZW5jZSI6W3siaWQiOiJldi0xIiwicGFnZUlkIjoiYTAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwic291cmNlVmVyc2lvbiI6ImFyY2hpdmUtdjEiLCJzb3VyY2VEaWdlc3QiOiIxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIiwibG9jYXRvciI6eyJraW5kIjoicGFnZSJ9fV0sInF1ZXN0aW9ucyI6W3sicmVmIjoicTEiLCJwYXBlclNlY3Rpb24iOnsidmFsdWUiOiJBIiwib3JpZ2luIjoidHJhbnNjcmlwdGlvbiIsImV2aWRlbmNlIjpbImV2LTEiXX0sInByaW50ZWROdW1iZXIiOnsidmFsdWUiOiIyIiwib3JpZ2luIjoidHJhbnNjcmlwdGlvbiIsImV2aWRlbmNlIjpbImV2LTEiXX0sInJlc3BvbnNlUG9zaXRpb25zIjpbeyJyZWYiOiJxMS5yMSIsInJlc3BvbnNlIjp7InN0YXRlIjp7InZhbHVlIjoiYmxhbmtfYW5zd2VyX2xpbmUiLCJvcmlnaW4iOiJ0cmFuc2NyaXB0aW9uIiwiZXZpZGVuY2UiOlsiZXYtMSJdfX19XX1dfQ\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
+            }
+          },
+          "providerResult": {
+            "contractId": "ruoyu.study/exam-record/v1",
+            "operation": "emenda_save_exam_record",
+            "versions": {
+              "contract": {
+                "id": "ruoyu.study/exam-record/v1",
+                "version": 1
+              },
+              "documentFormat": {
+                "current": 1,
+                "supported": [
+                  1
+                ]
+              },
+              "ruleCatalog": {
+                "current": {
+                  "version": "2026-12-01",
+                  "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                }
+              },
+              "guidanceBundle": {
+                "name": "emenda-exam-records",
+                "version": "1.0.0",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+              }
+            },
+            "stage": "part",
+            "requestKey": "60000000-0000-4000-8000-000000000002",
+            "part": 0,
+            "received": true
+          }
+        },
+        {
+          "privateRequest": {
+            "operationHeader": "save_exam_record",
+            "delegation": "v1.30000000-0000-4000-8000-000000000003.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000020.50000000-0000-4000-8000-000000000022.d30465408f78ab9f34884c09939273592cf963f39dd0c0c0cd1bc57d249beab6",
+            "payloadDigest": "d30465408f78ab9f34884c09939273592cf963f39dd0c0c0cd1bc57d249beab6",
+            "arguments": {
+              "examId": "10000000-0000-4000-8000-000000000001",
+              "requestId": "20000000-0000-4000-8000-000000000020",
+              "payload": "{\"stage\":\"commit\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
+            }
+          },
+          "providerResult": {
+            "contractId": "ruoyu.study/exam-record/v1",
+            "operation": "emenda_save_exam_record",
+            "versions": {
+              "contract": {
+                "id": "ruoyu.study/exam-record/v1",
+                "version": 1
+              },
+              "documentFormat": {
+                "current": 1,
+                "supported": [
+                  1
+                ]
+              },
+              "ruleCatalog": {
+                "current": {
+                  "version": "2026-12-01",
+                  "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                }
+              },
+              "guidanceBundle": {
+                "name": "emenda-exam-records",
+                "version": "1.0.0",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+              }
+            },
+            "outcome": "committed",
+            "receipt": {
+              "requestKey": "60000000-0000-4000-8000-000000000002",
+              "operation": "emenda_save_exam_record",
+              "revision": 1,
+              "formatVersion": 1,
+              "digest": "8888888888888888888888888888888888888888888888888888888888888888",
+              "requestDigest": "efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea",
+              "changed": true,
+              "outcomes": [
+                {
+                  "ref": "q1",
+                  "kind": "question",
+                  "outcome": "created",
+                  "stableId": "sid-q1"
+                },
+                {
+                  "ref": "q1.r1",
+                  "kind": "responsePosition",
+                  "outcome": "created",
+                  "stableId": "sid-q1-r1"
+                }
+              ],
+              "savedScope": {
+                "recordContextFields": [],
+                "evidenceIds": [
+                  "ev-1"
+                ],
+                "questionRefs": [
+                  "q1"
+                ]
+              },
+              "reconciliation": {
+                "status": "not_applicable",
+                "summary": []
+              },
+              "remainingGaps": [],
+              "completedAt": "2026-12-28T00:00:00Z"
+            },
+            "findings": []
+          }
+        },
+        {
+          "privateRequest": {
+            "operationHeader": "save_exam_record",
+            "delegation": "v1.30000000-0000-4000-8000-000000000003.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000020.50000000-0000-4000-8000-000000000023.c82beb3dea869f78f8bf9daa3280436ecbb08bb6edad6755061bdf33f1854bfd",
+            "payloadDigest": "c82beb3dea869f78f8bf9daa3280436ecbb08bb6edad6755061bdf33f1854bfd",
+            "arguments": {
+              "examId": "10000000-0000-4000-8000-000000000001",
+              "requestId": "20000000-0000-4000-8000-000000000020",
+              "payload": "{\"stage\":\"receipt\",\"requestKey\":\"60000000-0000-4000-8000-000000000002\",\"sha256\":\"efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea\"}"
+            }
+          },
+          "providerResult": {
+            "contractId": "ruoyu.study/exam-record/v1",
+            "operation": "emenda_save_exam_record",
+            "versions": {
+              "contract": {
+                "id": "ruoyu.study/exam-record/v1",
+                "version": 1
+              },
+              "documentFormat": {
+                "current": 1,
+                "supported": [
+                  1
+                ]
+              },
+              "ruleCatalog": {
+                "current": {
+                  "version": "2026-12-01",
+                  "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                }
+              },
+              "guidanceBundle": {
+                "name": "emenda-exam-records",
+                "version": "1.0.0",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+              }
+            },
+            "stage": "receipt",
+            "state": "committed",
+            "receipt": {
+              "requestKey": "60000000-0000-4000-8000-000000000002",
+              "operation": "emenda_save_exam_record",
+              "revision": 1,
+              "formatVersion": 1,
+              "digest": "8888888888888888888888888888888888888888888888888888888888888888",
+              "requestDigest": "efed512ab537b70e970679be7c08d8d1df3084c5eebc362761247e4d8c5f98ea",
+              "changed": true,
+              "outcomes": [
+                {
+                  "ref": "q1",
+                  "kind": "question",
+                  "outcome": "created",
+                  "stableId": "sid-q1"
+                },
+                {
+                  "ref": "q1.r1",
+                  "kind": "responsePosition",
+                  "outcome": "created",
+                  "stableId": "sid-q1-r1"
+                }
+              ],
+              "savedScope": {
+                "recordContextFields": [],
+                "evidenceIds": [
+                  "ev-1"
+                ],
+                "questionRefs": [
+                  "q1"
+                ]
+              },
+              "reconciliation": {
+                "status": "not_applicable",
+                "summary": []
+              },
+              "remainingGaps": [],
+              "completedAt": "2026-12-28T00:00:00Z"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        "The session is bound to operation, learner, exam, actor, expected revision, size, expiry and whole-body digest.",
+        "Part length is at most 24,576 raw bytes, body at most 4 MiB, eight active sessions per paper, expiry 30 minutes.",
+        "A partial chunk never becomes a record; commit verifies length, whole digest and current scope.",
+        "Receipt lookup returns the original receipt only to the authorized actor."
+      ]
+    },
+    {
+      "caseId": "unsupported-document-format",
+      "polarity": "negative",
+      "scenario": "Provider fails safely for unsupported document format.",
+      "operation": {
+        "name": "validate_exam_record",
+        "publicName": "emenda_validate_exam_record",
+        "permission": "emenda_validate_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "validate_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000002.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000030.50000000-0000-4000-8000-000000000030.537df5e15a5913e9dd554e032e581149785be799ed6c3adced39964d626a48d9",
+        "payloadDigest": "537df5e15a5913e9dd554e032e581149785be799ed6c3adced39964d626a48d9",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000030",
+          "payload": "{\"expectedRevision\":0,\"formatVersion\":2,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_validate_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "error": {
+          "code": "incompatible_format",
+          "severity": "error",
+          "ruleId": "ruoyu.exam-record/incompatible_format",
+          "ruleVersion": "1",
+          "pointer": "/formatVersion",
+          "repair": "Submit a supported document format version; never downgrade a stored snapshot in place."
+        }
+      },
+      "assertions": [
+        "incompatible_format returns supported versions and never partially applies.",
+        "Reads of unsupported stored formats reject with the same code."
+      ]
+    },
+    {
+      "caseId": "unresolved-alignment-blocks-mark",
+      "polarity": "negative",
+      "scenario": "Provider preflight blocks a mark change on a scope carrying unresolvedAlignment.",
+      "operation": {
+        "name": "validate_exam_record",
+        "publicName": "emenda_validate_exam_record",
+        "permission": "emenda_validate_exam_record",
+        "effect": "read"
+      },
+      "privateRequest": {
+        "operationHeader": "validate_exam_record",
+        "delegation": "v1.30000000-0000-4000-8000-000000000002.40000000-0000-4000-8000-000000000001.10000000-0000-4000-8000-000000000001.2.20000000-0000-4000-8000-000000000031.50000000-0000-4000-8000-000000000031.ab47ee47b25838d1b32edcbb01f2ad0ac1ecbb3ba309618fe0f652e0e54c862a",
+        "payloadDigest": "ab47ee47b25838d1b32edcbb01f2ad0ac1ecbb3ba309618fe0f652e0e54c862a",
+        "arguments": {
+          "examId": "10000000-0000-4000-8000-000000000001",
+          "requestId": "20000000-0000-4000-8000-000000000031",
+          "payload": "{\"expectedRevision\":2,\"formatVersion\":1,\"baselineDigest\":\"068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7\",\"delta\":{\"questions\":[{\"ref\":\"q1\",\"stableId\":\"sid-q1\",\"responsePositions\":[{\"ref\":\"q1.r2\",\"stableId\":\"sid-q1-r2\",\"originalMarking\":[{\"id\":\"m-blocked\",\"value\":{\"value\":2,\"origin\":\"transcription\",\"evidence\":[\"ev-coarse-1\"]}}]}]}]}}"
+        }
+      },
+      "providerResult": {
+        "contractId": "ruoyu.study/exam-record/v1",
+        "operation": "emenda_validate_exam_record",
+        "versions": {
+          "contract": {
+            "id": "ruoyu.study/exam-record/v1",
+            "version": 1
+          },
+          "documentFormat": {
+            "current": 1,
+            "supported": [
+              1
+            ]
+          },
+          "ruleCatalog": {
+            "current": {
+              "version": "2026-12-01",
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          },
+          "guidanceBundle": {
+            "name": "emenda-exam-records",
+            "version": "1.0.0",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "expectedRevision": 2,
+        "baselineDigest": "068e2dec0f0dc6cc8c57e580c6520abef6a07a619ab78240271c44681a7830a7",
+        "outcome": "rejected",
+        "findings": [
+          {
+            "code": "unresolved_alignment_blocks_scope",
+            "severity": "error",
+            "ruleId": "example.exam-record.unresolved_alignment_blocks_scope",
+            "ruleVersion": "2026-12-01",
+            "pointer": "/delta/questions/0/responsePositions/0/originalMarking",
+            "location": {
+              "container": "sid-q1-r2"
+            },
+            "repair": "Resolve the alignment with new archived evidence that leaves a single candidate, or an authorized correction naming the exact scope. Unverified readings and notes may still be added."
+          }
+        ]
+      },
+      "assertions": [
+        "Base revision 2 carries unresolvedAlignment on sid-q1-r2 as in read-question-slice-pinned.",
+        "Marks, scores, scoring membership, verified promotion, split and merge are blocked on the affected scope.",
+        "Unverified readings, evidence, observations and notes remain allowed."
+      ]
+    }
+  ]
+}
