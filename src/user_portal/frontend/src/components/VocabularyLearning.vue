@@ -703,7 +703,7 @@ function endComposition(event: CompositionEvent, index: number, owner: Vocabular
 }
 function letterKeydown(event: KeyboardEvent, index: number, owner: VocabularyQuestion | null) {
   if (event.isComposing || composing.value || event.keyCode === 229 || inputsLocked(owner)) return
-  if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.shiftKey) {
+  if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
     event.preventDefault(); focusLetter(index + (event.key === 'ArrowLeft' ? -1 : 1))
     return
   }

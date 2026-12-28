@@ -201,9 +201,18 @@ async function sidewaysTablet(base) {
   const tabs = page.locator('.vocabulary-tabs [role="tab"]')
   await tabs.first().focus(); await page.keyboard.press('ArrowRight')
   assert.deepEqual([await tabs.nth(1).getAttribute('aria-selected'), await page.evaluate(() => document.activeElement.textContent)], ['true', '学习计划'])
+  // With a modifier the key stays the browser's, such as Alt+Left for Back.
+  const free = (locator, modifier) => locator.evaluate((element, modifier) => element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', [modifier]: true, bubbles: true, cancelable: true })), modifier)
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) assert.equal(await free(tabs.nth(1), modifier), true, `the tabs leave ${modifier} alone`)
+  assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true')
   await page.keyboard.press('Home'); assert.equal(await tabs.first().getAttribute('aria-selected'), 'true')
   await page.getByRole('button', { name: /^(开始|继续)学习$/ }).click()
   await page.locator('.study .letter-input').first().waitFor()
+  const letters = page.locator('.study .letter-input')
+  await letters.last().focus()
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) assert.equal(await free(letters.last(), modifier), true, `a blank leaves ${modifier} alone`)
+  assert.equal(await letters.last().evaluate(element => element === document.activeElement), true)
+  await page.keyboard.press('ArrowLeft'); assert.equal(await letters.last().evaluate(element => element === document.activeElement), false)
   const visible = height => page.evaluate(height => {
     Object.defineProperty(visualViewport, 'height', { value: height, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))
   }, height)

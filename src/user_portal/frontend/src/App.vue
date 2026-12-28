@@ -557,6 +557,8 @@ const setVocabularySection = (section: VocabularySection, editScope = false) => 
 
 // Arrow keys, Home and End move between the tabs, as their role promises; Tab leaves the row.
 const moveVocabularyTab = (event: KeyboardEvent) => {
+  // With a modifier the key belongs to the browser, such as Alt+Left for Back.
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
   const tabs = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]')), from = tabs.indexOf(event.target as HTMLElement)
   const to = ({ ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: tabs.length - 1 } as Record<string, number>)[event.key]
   if (from < 0 || to === undefined) return
