@@ -49,6 +49,10 @@ The intended GitHub path is RC tag → verified pipeline → published image. Ve
 
 Local development experiments may use existing build scripts. Shared test deployment and handoff must use published RC artifacts under the agreed workflow above; a local rebuild is not a substitute.
 
+### Private transport for v0.1.0-rc.6
+
+Run the Portal workflow at `rc-transport-deec1415b` only for `deec1415b6a9c7428a0010d0317dcfc017e4fa39`. The first dispatch ran out of Actions artifact storage before publication. This dispatch uses a private cache key containing the run ID and the SHA-256 of the candidate manifest. Require an exact match and verify the manifest digest from the build job before the publication helper validates the four archives. Extract the base64 receipt and its SHA-256 from the private publish log, verify both against the run, and finalize repository associations through the operator API before deployment. Retain the verified receipt with the deployment record. Use the standard automation branch for subsequent releases.
+
 ## Deployment record
 
 Keep one record per deployment in the approved change/release record, with no secret values. It must contain:

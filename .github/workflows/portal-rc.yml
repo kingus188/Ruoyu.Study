@@ -11,12 +11,6 @@ on:
         description: Full product commit SHA to which release_tag must resolve
         required: true
         type: string
-      candidate_run_id:
-        description: Optional completed original run whose saved candidate and incomplete receipt will be resumed without rebuilding
-        required: false
-        default: ''
-        type: string
-
 # Registry writes are confined to publish; operator finalization is required before deployment.
 permissions: {}
 concurrency:
@@ -27,20 +21,21 @@ env:
   RELEASE_TAG: ${{ inputs.release_tag }}
   SOURCE_SHA: ${{ inputs.source_sha }}
   AUTOMATION_SHA: ${{ github.workflow_sha }}
-  CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
   PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
   build:
-    if: ${{ inputs.candidate_run_id == '' }}
+    if: >-
+      github.ref == 'refs/heads/rc-transport-deec1415b' &&
+      inputs.release_tag == 'v0.1.0-rc.6' &&
+      inputs.source_sha == 'deec1415b6a9c7428a0010d0317dcfc017e4fa39'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
       packages: read
     outputs:
-      artifact_id: ${{ steps.candidate.outputs.artifact-id }}
-      artifact_digest: ${{ steps.candidate.outputs.artifact-digest }}
+      manifest_sha: ${{ steps.candidate.outputs.manifest_sha }}
     steps:
       - name: Check out trusted automation, not product source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,6 +83,7 @@ jobs:
           npm ci --prefix src/teacher_portal/frontend
           node --test tests/frontend/homework-cards.test.cjs tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/student-homework-annotations.test.cjs tests/frontend/teacher-list-pages.test.cjs tests/frontend/mistake-worksheet-print.test.cjs
           python3 tests/contracts/check_mistake_http.py
+          python3 tests/contracts/test_emenda_exam_images.py
       - name: Check Portal deployment boundaries without providers or business writes
         working-directory: source
         shell: bash
@@ -101,20 +97,25 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build and save each linux/amd64 image once from the repository root
         run: python3 automation/script/portal-rc/portal_rc.py build
-      - name: Store private immutable candidate archives
+      - name: Bind all four archive checksums to this build
         id: candidate
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, pathlib
+          sha = hashlib.sha256(pathlib.Path('candidate/candidate.json').read_bytes()).hexdigest()
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('manifest_sha=' + sha, file=out)
+          print('Candidate manifest SHA256 ' + sha)
+          PY
+      - name: Transfer the private candidate through a run-specific cache
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         with:
-          name: portal-rc-candidate-${{ github.run_id }}
-          path: candidate/
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
-          overwrite: false
+          path: candidate
+          key: portal-rc-${{ github.run_id }}-${{ steps.candidate.outputs.manifest_sha }}
 
   publish:
     needs: build
-    if: ${{ always() && !cancelled() && (needs.build.result == 'success' || (inputs.candidate_run_id != '' && needs.build.result == 'skipped')) }}
+    if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -129,66 +130,36 @@ jobs:
           path: automation
           persist-credentials: false
           sparse-checkout: script/portal-rc
-      - name: Validate original run and select its immutable artifacts
-        if: ${{ inputs.candidate_run_id != '' }}
-        id: selected
+      - name: Restore this run's exact candidate
+        id: restored
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: candidate
+          key: portal-rc-${{ github.run_id }}-${{ needs.build.outputs.manifest_sha }}
+          fail-on-cache-miss: true
+      - name: Verify exact cache match and build manifest before inspecting archives
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 automation/script/portal-rc/portal_rc.py select-candidate
-      - name: Download this run's saved candidate, never rebuild
-        if: ${{ inputs.candidate_run_id == '' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.build.outputs.artifact_id }}
-          path: candidate
-          merge-multiple: true
-          digest-mismatch: error
-      - name: Download original candidate without source checkout or build
-        if: ${{ inputs.candidate_run_id != '' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ steps.selected.outputs.candidate_id }}
-          run-id: ${{ inputs.candidate_run_id }}
-          repository: kingus188/Ruoyu.Study
-          github-token: ${{ github.token }}
-          path: candidate
-          merge-multiple: true
-          digest-mismatch: error
-      - name: Download original incomplete publication receipt
-        if: ${{ inputs.candidate_run_id != '' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ steps.selected.outputs.evidence_id }}
-          run-id: ${{ inputs.candidate_run_id }}
-          repository: kingus188/Ruoyu.Study
-          github-token: ${{ github.token }}
-          path: previous-evidence
-          merge-multiple: true
-          digest-mismatch: error
+          EXPECTED: ${{ needs.build.outputs.manifest_sha }}
+          EXACT: ${{ steps.restored.outputs.cache-hit }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, pathlib
+          sha = hashlib.sha256(pathlib.Path('candidate/candidate.json').read_bytes()).hexdigest()
+          if os.environ['EXACT'] != 'true' or sha != os.environ['EXPECTED']:
+              raise SystemExit('Candidate transfer mismatch')
+          print('Verified candidate manifest SHA256 ' + sha)
+          PY
       - name: Recheck private visibility and collisions, then upload saved images only
         env:
           GH_TOKEN: ${{ github.token }}
           DOCKER_CONFIG: ${{ runner.temp }}/portal-rc-docker
         run: python3 automation/script/portal-rc/portal_rc.py publish
-      - name: Preserve upload evidence for separate operator finalization
-        if: ${{ always() && hashFiles('evidence/release.json') != '' }}
-        id: evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: portal-rc-evidence-${{ github.run_id }}
-          path: evidence/release.json
-          if-no-files-found: error
-          retention-days: 90
-          overwrite: false
-      - name: Record artifact transport identities
-        if: ${{ always() && steps.evidence.outcome == 'success' }}
-        env:
-          CANDIDATE_ID: ${{ steps.selected.outputs.candidate_id || needs.build.outputs.artifact_id }}
-          CANDIDATE_DIGEST: ${{ steps.selected.outputs.candidate_digest || needs.build.outputs.artifact_digest }}
-          EVIDENCE_ID: ${{ steps.evidence.outputs.artifact-id }}
-          EVIDENCE_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
-        shell: bash
+      - name: Preserve the release receipt in private run logs for operator verification
+        if: ${{ always() }}
         run: |
-          set -euo pipefail
-          printf '\nCandidate artifact: `%s`, SHA256 `%s`\n\nEvidence artifact: `%s`, SHA256 `%s`\n' \
-            "$CANDIDATE_ID" "$CANDIDATE_DIGEST" "$EVIDENCE_ID" "$EVIDENCE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import base64, hashlib, pathlib
+          receipt = pathlib.Path('evidence/release.json').read_bytes()
+          print('RC_RECEIPT_SHA256=' + hashlib.sha256(receipt).hexdigest())
+          print('RC_RECEIPT_DATA=' + base64.b64encode(receipt).decode('ascii'))
+          PY
