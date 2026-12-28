@@ -26,9 +26,9 @@ env:
 jobs:
   build:
     if: >-
-      github.ref == 'refs/heads/rc-transport-5f7615de5' &&
-      inputs.release_tag == 'v0.1.0-rc.7' &&
-      inputs.source_sha == '5f7615de53f2fe3aeac7b59b7ab7b542fe87e0ee'
+      github.ref == 'refs/heads/rc-transport-d045224e0' &&
+      inputs.release_tag == 'v0.1.0-rc.8' &&
+      inputs.source_sha == 'd045224e0fd407dc29b66a183aa4fb390a422a92'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
