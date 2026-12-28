@@ -123,6 +123,7 @@ public sealed partial class McpGatewayTests
         var expected = skills ? tools.Concat(SkillDirectory.Fallback.Select(t => t.Name)) : tools;
         Assert.Equal(expected.Order(), listed.Select(t => t.Name).Order());
         Assert.All(listed, tool => Assert.DoesNotContain("studentId", tool.JsonSchema.ToString()));
+        Assert.True((await client.CallToolAsync("list_linked_students", cancellationToken: ct)).IsError);
         if (skills)
         {
             var unsupported = await SkillFixture.NativeAsync(agent, "server/discover", null, ct, version: "2099-01-01");
@@ -155,6 +156,8 @@ public sealed partial class McpGatewayTests
         code = second.GetProperty("code").GetString();
         device = second.GetProperty("device").GetString();
         var replacement = new { code, studentId = "student-a", tools, replaceGrantId = id };
+        var wider = new { code, allStudents = true, tools, replaceGrantId = id };
+        Assert.Equal(HttpStatusCode.Conflict, (await human.PostAsJsonAsync("/api/mcp/approve", wider, ct)).StatusCode);
         Login(human, "other");
         Assert.Equal(HttpStatusCode.Conflict, (await human.PostAsJsonAsync("/api/mcp/approve", replacement, ct)).StatusCode);
         Login(human, "owner");
@@ -187,7 +190,104 @@ public sealed partial class McpGatewayTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ExamGrantsRequireSeparateConsentAndCurrentSubjectForEveryPartAsync(bool rehearseRollback)
+    public async Task AccountConsentResolvesCurrentStudentsPerCallAsync(bool discovery)
+    {
+        using var directory = new TempDirectory();
+        var first = new StudentInfo { Id = "student-a", Name = "A" };
+        var second = new StudentInfo { Id = "student-b", Name = "B" };
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [] };
+        using var signing = new EmendaBoundaryTests.SigningConfiguration();
+        using var upstream = new EmendaHandler(discovery);
+        using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(new McpGrants(TimeProvider.System, directory.Path));
+            services.AddSingleton(signing.Options);
+            services.AddSingleton(_ => new EmendaStudentAssertionSigner(signing.Options));
+            services.AddHttpClient(McpAccessMiddleware.ClientName).ConfigurePrimaryHttpMessageHandler(() => upstream);
+        }));
+        var config = factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        config["MistakeService:ApiKey"] = "fixture-key";
+        config["Mcp:ProviderDiscovery"] = discovery.ToString();
+        using var human = factory.CreateClient();
+        using var agent = factory.CreateClient();
+        Login(human, "owner");
+        using var started = await agent.PostAsync("/api/mcp/device", null);
+        var pair = await started.Content.ReadFromJsonAsync<JsonElement>();
+        var code = pair.GetProperty("code");
+        string[] tools = ["get_student_profile", "mistake_summary"];
+        var approval = new { code, allStudents = true, tools };
+        const string approve = "/api/mcp/approve";
+        Assert.Equal(HttpStatusCode.Forbidden, (await human.PostAsJsonAsync(approve, approval)).StatusCode);
+        fixture.AllowedStudents = [first, second];
+        Assert.Equal(HttpStatusCode.BadRequest, (await human.PostAsJsonAsync(approve, new { code, tools })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await human.PostAsJsonAsync(approve,
+            new { code, tools, allStudents = true, studentId = first.Id })).StatusCode);
+        (await human.PostAsJsonAsync(approve, approval)).EnsureSuccessStatusCode();
+        var listing = await human.GetFromJsonAsync<JsonElement>("/api/mcp/grants");
+        Assert.True(Assert.Single(listing.GetProperty("grants").EnumerateArray()).GetProperty("allStudents").GetBoolean());
+        using var redeemed = await agent.PostAsJsonAsync("/api/mcp/token", pair);
+        var issued = await redeemed.Content.ReadFromJsonAsync<JsonElement>();
+        var token = issued.GetProperty("token").GetString()!;
+        Assert.True((await new McpGrants(TimeProvider.System, directory.Path).FindAsync(token, default))?.AllStudents);
+        agent.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var options = new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(agent.BaseAddress!, "/mcp"), TransportMode = HttpTransportMode.StreamableHttp
+        };
+        await using var client = await McpClient.CreateAsync(new HttpClientTransport(options, agent));
+        var listed = await client.ListToolsAsync();
+        Assert.Equal(issued.GetProperty("tools").EnumerateArray().Select(t => t.GetString()).Order(), listed.Select(t => t.Name).Order());
+        foreach (var tool in listed.Where(t => tools.Contains(t.Name)))
+            Assert.Contains(tool.JsonSchema.GetProperty("required").EnumerateArray(), f => f.ValueEquals("studentId"));
+
+        static JsonElement Read(CallToolResult result)
+        {
+            Assert.False(result.IsError is true);
+            return JsonSerializer.Deserialize<JsonElement>(Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        }
+        const string profile = "get_student_profile";
+        const string roster = "list_linked_students";
+        var names = Read(await client.CallToolAsync(roster));
+        Assert.Equal(new[] { "A", "B" }, names.EnumerateArray().Select(s => s.GetProperty("name").GetString()));
+        Assert.All(names.EnumerateArray(), item => Assert.Equal(2, item.EnumerateObject().Count()));
+        Assert.True((await client.CallToolAsync(profile)).IsError);
+        var target = new Dictionary<string, object?> { ["studentId"] = second.Id };
+        Assert.Equal("B", Read(await client.CallToolAsync(profile, target)).GetProperty("name").GetString());
+        Assert.True((await client.CallToolAsync("list_uploads", target)).IsError);
+        var attempts = upstream.Requests;
+        Assert.True((await client.CallToolAsync("mistake_summary")).IsError);
+        Assert.True((await client.CallToolAsync("mistake_summary", new Dictionary<string, object?> { ["studentId"] = "outside" })).IsError);
+        Assert.Equal(attempts, upstream.Requests);
+        upstream.Student = second.Id;
+        Assert.False((await client.CallToolAsync("mistake_summary", target)).IsError is true);
+        if (discovery)
+        {
+            config["Mcp:Skills"] = "true";
+            upstream.Student = first.Id;
+            var catalog = await SkillFixture.NativeAsync(agent, "tools/list", null, default);
+            Assert.Contains(catalog.GetProperty("result").GetProperty("tools").EnumerateArray(),
+                t => t.GetProperty("name").ValueEquals(roster));
+            upstream.Student = second.Id;
+            var call = new CallToolRequestParams { Name = "mistake_summary",
+                Arguments = new Dictionary<string, JsonElement> { ["studentId"] = JsonSerializer.SerializeToElement(second.Id) } };
+            var response = await SkillFixture.NativeAsync(agent, "tools/call", null, default, call: call);
+            Assert.Equal("first", response.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString());
+        }
+        fixture.AllowedStudents = [first];
+        Assert.True((await client.CallToolAsync(profile, target)).IsError);
+        Assert.Equal("A", Read(await client.CallToolAsync(profile)).GetProperty("name").GetString());
+        fixture.AllowedStudents = [first, new() { Id = "student-c", Name = "C" }];
+        target["studentId"] = "student-c";
+        Assert.Equal("C", Read(await client.CallToolAsync(profile, target)).GetProperty("name").GetString());
+        fixture.AllowedStudents = [];
+        Assert.Equal(HttpStatusCode.Forbidden, (await agent.PostAsJsonAsync("/mcp", new { })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ExamGrantsRequireSeparateConsentAndCurrentSubjectForEveryPartAsync(bool rehearseRollback, bool allStudents)
     {
         using var directory = new TempDirectory();
         var owner = Guid.NewGuid();
@@ -226,7 +326,7 @@ public sealed partial class McpGatewayTests
         const string tool = "emenda_save_exam_report";
         const string legacy = "mistake_summary";
         string[] tools = rehearseRollback ? [tool, legacy] : [tool];
-        var approval = new { code = pair.GetProperty("code"), studentId = learner, tools };
+        var approval = new { code = pair.GetProperty("code"), studentId = allStudents ? null : learner.ToString(), allStudents, tools };
         Assert.Equal(HttpStatusCode.Forbidden, (await human.PostAsJsonAsync("/api/mcp/approve", approval)).StatusCode);
         subjects = [2];
         if (rehearseRollback)
@@ -250,10 +350,21 @@ public sealed partial class McpGatewayTests
             Endpoint = new Uri(agent.BaseAddress!, "/mcp"), TransportMode = HttpTransportMode.StreamableHttp
         };
         await using var client = await McpClient.CreateAsync(new HttpClientTransport(options, agent));
-        Assert.Equal(tools.Order(), (await client.ListToolsAsync()).Select(t => t.Name).Order());
+        var expected = allStudents ? tools.Append("list_linked_students") : tools;
+        Assert.Equal(expected.Order(), (await client.ListToolsAsync()).Select(t => t.Name).Order());
         var requestId = Guid.NewGuid();
-        ValueTask<CallToolResult> Call(string payload, string name = tool) => client.CallToolAsync(name,
-            new Dictionary<string, object?> { ["requestId"] = requestId, ["examId"] = exam, ["payload"] = payload });
+        if (allStudents)
+        {
+            fixture.AllowedStudents.Insert(0, new StudentInfo { Id = Guid.NewGuid().ToString(), Name = "Other" });
+            var ambiguous = new Dictionary<string, object?> { ["requestId"] = requestId, ["examId"] = exam, ["payload"] = "{}" };
+            Assert.True((await client.CallToolAsync(tool, ambiguous)).IsError);
+        }
+        ValueTask<CallToolResult> Call(string payload, string name = tool)
+        {
+            var args = new Dictionary<string, object?> { ["requestId"] = requestId, ["examId"] = exam, ["payload"] = payload };
+            if (allStudents) args["studentId"] = learner;
+            return client.CallToolAsync(name, args);
+        }
         Assert.True((await Call("""{"author":{"actor":"other"}}""")).IsError);
         Assert.True((await Call("""{"studentId":"another"}""")).IsError);
         Assert.True((await Call("{}", "emenda_publish_exam_report")).IsError);
@@ -294,7 +405,9 @@ public sealed partial class McpGatewayTests
         current = 2;
         upstream.AfterCall = () => subjects = [];
         Assert.True((await Call(part)).IsError);
-        Assert.Empty(await client.ListToolsAsync());
+        var remaining = await client.ListToolsAsync();
+        if (allStudents) Assert.Equal("list_linked_students", Assert.Single(remaining).Name);
+        else Assert.Empty(remaining);
         Assert.Equal(4, upstream.Delegations.Count);
         Assert.Equal(HttpStatusCode.NoContent, (await human.DeleteAsync($"/api/mcp/grants/{grant}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { })).StatusCode);
@@ -499,7 +612,7 @@ public sealed partial class McpGatewayTests
     private sealed class EmendaHandler(bool discovery) : HttpMessageHandler
     {
         public bool LegacyOnly { get; set; } = !discovery;
-        public string Student { get; init; } = "student-a";
+        public string Student { get; set; } = "student-a";
         public Guid? Actor { get; init; }
         public List<string> Delegations { get; } = [];
         public Action? AfterCall { get; set; }
@@ -586,6 +699,8 @@ public sealed partial class McpGatewayTests
                 else
                 {
                     Assert.Equal("mistake_summary", name);
+                    if (parameters.TryGetProperty("arguments", out var args))
+                        Assert.False(args.TryGetProperty("studentId", out _));
                     result = new { content = new[] { new { type = "text", text = "first" } } };
                 }
             }

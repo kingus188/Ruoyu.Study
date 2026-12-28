@@ -26,10 +26,10 @@
         </span>
       </div>
       <h1>授权智能助手</h1>
-      <p>选择学生，再逐项确认助手可以执行的操作。你可以随时撤销授权。</p>
+      <p>确认助手可以执行的操作。你可以随时撤销授权。</p>
     </div>
 
-    <McpGrants dedicated :students="students" :current="current" :fetcher="fetcher" />
+    <McpGrants dedicated :students="students" :fetcher="fetcher" />
   </div>
 </template>
 
@@ -41,7 +41,6 @@ defineProps<{
   account?: string
   /** Left out for a teacher without student portal access, who leaves for the teacher portal instead. */
   students?: Student[]
-  current: string
   fetcher: (url: string, init?: RequestInit) => Promise<Response>
 }>()
 defineEmits<{ teacher: []; switch: [] }>()

@@ -69,7 +69,8 @@ internal sealed class PostgresMcpGrants(string connectionString)
         {
             var grant = item.Value.Deserialize<Grant>();
             if (grant == null || grant.Id == Guid.Empty || string.IsNullOrWhiteSpace(grant.Owner)
-                || string.IsNullOrWhiteSpace(grant.StudentId) || grant.DeviceSuffix is not { Length: 4 }
+                || (grant.AllStudents ? grant.StudentId != "" : string.IsNullOrWhiteSpace(grant.StudentId))
+                || grant.DeviceSuffix is not { Length: 4 }
                 || grant.Tools is not { Length: > 0 } || grant.Tools.Any(tool =>
                     !McpToolCatalog.Known(tool) && ExamOperations.Find(tool) == null)
                 || grant.Tools.Distinct().Count() != grant.Tools.Length || !result.TryAdd(item.Name, grant)
@@ -91,7 +92,7 @@ internal sealed class PostgresMcpGrants(string connectionString)
         cmd.Parameters.AddWithValue("owner", grant.Owner);
         cmd.Parameters.AddWithValue("student", grant.StudentId);
         cmd.Parameters.AddWithValue("phone", NpgsqlTypes.NpgsqlDbType.Text, (object?)grant.Phone ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("tools", grant.Tools);
+        cmd.Parameters.AddWithValue("tools", grant.IssuedTools);
         cmd.Parameters.AddWithValue("suffix", grant.DeviceSuffix);
         return cmd;
     }
@@ -126,8 +127,18 @@ internal sealed class PostgresMcpGrants(string connectionString)
         await using var rows = await cmd.ExecuteReaderAsync(ct);
         var grants = new List<Grant>();
         while (await rows.ReadAsync(ct))
-            grants.Add(new Grant(rows.GetGuid(0), rows.GetString(1), rows.GetString(2),
-                rows.IsDBNull(3) ? null : rows.GetString(3), rows.GetFieldValue<string[]>(4), rows.GetString(5)));
+        {
+            // v1 stores the directory permission alongside the approved tools. Require both
+            // signals so an empty or malformed legacy student ID never expands access.
+            var student = rows.GetString(2);
+            var tools = rows.GetFieldValue<string[]>(4);
+            var allStudents = student.Length == 0 && tools.Length > 1 && tools[^1] == McpStudentScope.ListName;
+            if (!allStudents && string.IsNullOrWhiteSpace(student))
+                throw new InvalidDataException("Missing MCP student scope.");
+            grants.Add(new Grant(rows.GetGuid(0), rows.GetString(1), student,
+                rows.IsDBNull(3) ? null : rows.GetString(3), allStudents ? tools[..^1] : tools,
+                rows.GetString(5), allStudents));
+        }
         return grants.ToArray();
     }
 

@@ -59,6 +59,7 @@ public sealed class McpPostgresTests
             var store = Store(restored);
             await store.InitializeAsync(ct);
             var imported = Assert.Single(await store.ListAsync(grant.Owner, ct));
+            Assert.False(imported.AllStudents);
             Assert.Equal(grant.Id, imported.Id);
             Assert.Equal(grant.Tools, imported.Tools);
             Assert.Equal(grant.StudentId, imported.StudentId);
@@ -90,9 +91,20 @@ public sealed class McpPostgresTests
             Assert.Empty(await store.ListAsync(grant.Owner, ct));
             var fresh = Body(await store.BeginAsync(ct));
             var newCode = fresh.GetProperty("code").GetString()!;
-            Assert.True(await store.ApproveAsync(newCode, grant with { Id = Guid.NewGuid() }, false, ct));
+            var account = grant with { Id = Guid.NewGuid(), StudentId = "", AllStudents = true };
+            Assert.True(await store.ApproveAsync(newCode, account, false, ct));
             var issued = Body(await store.RedeemAsync(newCode, fresh.GetProperty("device").GetString()!, ct));
-            Assert.NotNull(await Store(restored).FindAsync(issued.GetProperty("token").GetString()!, ct));
+            var saved = await Store(restored).FindAsync(issued.GetProperty("token").GetString()!, ct);
+            Assert.NotNull(saved);
+            Assert.True(saved.AllStudents);
+            Assert.Equal("", saved.StudentId);
+            Assert.Equal(account.Tools, saved.Tools);
+            var renew = Body(await store.BeginAsync(ct));
+            var renewCode = renew.GetProperty("code").GetString()!;
+            Assert.False(await store.ApproveAsync(renewCode, account with { AllStudents = false }, true, ct));
+            Assert.True(await store.ApproveAsync(renewCode, account, true, ct));
+            var renewed = Body(await store.RedeemAsync(renewCode, renew.GetProperty("device").GetString()!, ct));
+            Assert.True((await store.FindAsync(renewed.GetProperty("token").GetString()!, ct))?.AllStudents);
         }
         finally
         {

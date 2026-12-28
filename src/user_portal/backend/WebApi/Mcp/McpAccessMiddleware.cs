@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Http.Features;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using WebApi.Services;
 
@@ -50,8 +51,10 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             return;
         }
         var students = context.RequestServices.GetRequiredService<IStudentInfoFetcher>();
-        var learner = (await students.FetchAsync(grant.Owner, ct)).FirstOrDefault(student => student.Id == grant.StudentId);
-        if (learner == null)
+        var linked = (await students.FetchAsync(grant.Owner, ct))
+            .Where(s => !string.IsNullOrWhiteSpace(s.Id) && (grant.AllStudents || s.Id == grant.StudentId))
+            .DistinctBy(s => s.Id).ToArray();
+        if (linked.Length == 0)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
@@ -61,32 +64,35 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             Challenge(context.Response);
             return;
         }
-        context.Features.Set(learner);
-        context.Features.Set(grant);
         async Task<bool> Active(CancellationToken token)
         {
             var current = await grants.FindAsync(key, token);
             return current?.Id == grant.Id && current.Owner == grant.Owner && current.StudentId == grant.StudentId &&
-                current.Tools.SequenceEqual(grant.Tools);
+                current.AllStudents == grant.AllStudents && current.Tools.SequenceEqual(grant.Tools);
         }
-        var access = new ProviderAccess(grant, membership, context.TraceIdentifier, Active);
-        if (ExamOperations.Enabled(config) && ExamOperations.Eligible(membership, grant.Owner) &&
-            grant.Tools.Any(name => ExamOperations.Find(name) != null))
+        ProviderAccess ForLearner(StudentInfo learner)
         {
-            access = access with
+            var selected = grant with { StudentId = learner.Id, AllStudents = false };
+            var access = new ProviderAccess(selected, membership, context.TraceIdentifier, Active);
+            if (!ExamOperations.Enabled(config) || !ExamOperations.Eligible(membership, grant.Owner) ||
+                !grant.Tools.Any(name => ExamOperations.Find(name) != null)) return access;
+            return access with
             {
                 Exams = context.RequestServices.GetRequiredService<IEmendaHttpClient>(),
                 RecheckExamAsync = async (subject, token) =>
                 {
                     if (!ExamOperations.Enabled(config) || !await Active(token) ||
-                        !(await students.FetchStrictAsync(grant.Owner, token)).Any(s => s.Id == grant.StudentId)) return false;
+                        !(await students.FetchStrictAsync(grant.Owner, token)).Any(s => s.Id == learner.Id)) return false;
                     var staff = await TeacherMembership.ReadMcpAsync(clients, grant.Owner, grant.Phone,
                         config["MistakeService:ApiKey"], token);
                     return staff is { IsTeacher: true } && staff.Subjects.Contains(subject) && await Active(token);
                 }
             };
         }
-        context.Features.Set(access);
+
+        // Private catalog discovery needs a signed learner. Data calls resolve their own target.
+        context.Features.Set(ForLearner(linked[0]));
+        context.Features.Set(new McpStudentScope(linked, grant.AllStudents, ForLearner));
         await next(context);
     }
 

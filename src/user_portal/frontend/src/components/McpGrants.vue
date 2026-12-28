@@ -54,18 +54,19 @@
             </p>
           </section>
 
-          <fieldset class="step" :disabled="!!replacing">
-            <legend class="sr-only">选择学生</legend>
-            <header aria-hidden="true"><span class="step-no">02</span><h2>选择学生</h2><span class="step-aside">每次授权一位</span></header>
+          <section class="step">
+            <header>
+              <span class="step-no" aria-hidden="true">02</span><h2>{{ allStudents ? '账号下的所有学生' : '原授权学生' }}</h2>
+              <span class="step-aside">共 {{ covered.length }} 人</span>
+            </header>
             <div class="students">
-              <label v-for="s in students" :key="s.id" class="student" :class="{ on: s.id === student, only: students.length === 1 }">
-                <input v-if="students.length > 1" v-model="student" type="radio" class="sr-only" :name="ids.student" :value="s.id" />
+              <div v-for="s in covered" :key="s.id" class="student">
                 <span class="avatar" aria-hidden="true">{{ nameInitial(s.name, '学') }}</span>
                 <span class="student-text"><b>{{ s.name }}</b><small v-if="s.gradeName || s.grade">{{ s.gradeName || s.grade }}</small></span>
-                <span class="radio" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 7 10 16.5 5 12"/></svg></span>
-              </label>
+              </div>
             </div>
-          </fieldset>
+            <p v-if="allStudents" class="hint">助手可以查看关联学生的姓名和编号。以后新关联的学生自动纳入授权，解除关联后助手就无法再访问该学生。</p>
+          </section>
 
           <fieldset class="step" :disabled="!!replacing">
             <legend class="sr-only">允许查看的内容</legend>
@@ -101,10 +102,10 @@
             </details>
           </fieldset>
 
-          <fieldset v-if="examOperations.length" class="step" :disabled="!!replacing || !chosen">
+          <fieldset v-if="examOperations.length" class="step" :disabled="!!replacing">
             <legend class="sr-only">试卷操作</legend>
             <header><span class="step-no" aria-hidden="true">04</span><h2>试卷操作</h2></header>
-            <p class="hint">仅限所选学生和当前任教学科。标有“写入”的操作会修改数据或生成文件，请逐项确认。</p>
+            <p class="hint">仅限授权范围内的学生和当前任教学科。标有“写入”的操作会修改数据或生成文件，请逐项确认。</p>
             <div class="scopes">
               <label v-for="op in examOperations" :key="op.name" class="scope" :class="{ on: tools.includes(op.name) }">
                 <span aria-hidden="true" class="effect" :class="{ write: op.writes }">{{ op.writes ? '写入' : '读取' }}</span>
@@ -140,7 +141,8 @@
               <button type="button" class="revoke" :disabled="busy" :aria-label="`撤销授权：${nameOf(grant)}，配对码尾号 ${grant.deviceSuffix}`" @click="revoking = grant">撤销</button>
             </div>
             <p class="grant-tools">{{ describe(grant.tools) }}</p>
-            <button v-if="grant.pending === false && !blocked && students.some(s => s.id === grant.studentId)"
+            <p v-if="!grant.allStudents && !grant.pending" class="grant-tools">如需授权所有关联学生，请撤销后重新配对。</p>
+            <button v-if="grant.pending === false && !blocked && (grant.allStudents || students.some(s => s.id === grant.studentId))"
               type="button" class="text-btn" :disabled="busy" @click="replace(grant)">重新连接</button>
           </li>
         </TransitionGroup>
@@ -153,7 +155,7 @@
       :visible="!!revoking"
       managed-focus
       title="撤销这个助手的授权？"
-      :description="revoking ? `尾号 ${revoking.deviceSuffix} 的助手将失去这位学生的全部已授权权限。要再次使用，需要重新配对。` : ''"
+      :description="revoking ? `尾号 ${revoking.deviceSuffix} 的助手将失去对${nameOf(revoking)}的访问权限。要再次使用，需要重新配对。` : ''"
       confirm-text="撤销授权"
       confirm-loading-text="正在撤销…"
       :confirm-disabled="busy"
@@ -179,7 +181,6 @@ const props = defineProps<{
   dedicated?: boolean
   /** Left out for a teacher without student portal access: the panel then asks for the linked learners itself. */
   students?: LinkedStudent[]
-  current: string
   fetcher: (url: string, init?: RequestInit) => Promise<Response>
 }>()
 
@@ -192,18 +193,17 @@ const SCOPES = {
 type Tool = string
 interface ExamOption { name: string; label: string; writes: boolean }
 const examOperations = ref<ExamOption[]>([])
-interface Grant { id: string; studentId: string; tools: Tool[]; deviceSuffix: string; pending?: boolean }
+interface Grant { id: string; allStudents?: boolean; studentId: string; tools: Tool[]; deviceSuffix: string; pending?: boolean }
 const TOOLS = Object.keys(SCOPES) as (keyof typeof SCOPES)[]
 
 const uid = useId()
-const ids = { code: `${uid}-code`, hint: `${uid}-hint`, student: `${uid}-student`, scope: `${uid}-scope`, list: `${uid}-list` }
+const ids = { code: `${uid}-code`, hint: `${uid}-hint`, scope: `${uid}-scope`, list: `${uid}-list` }
 
 const phase = ref<'loading' | 'failed' | 'closed' | 'ready'>('loading')
 const busy = ref(false)
 const approving = ref(false)
 const grants = ref<Grant[]>([])
 const code = ref('')
-const student = ref('')
 const tools = ref<Tool[]>(['mistake_summary'])
 const codeError = ref('')
 const submitError = ref('')
@@ -221,15 +221,12 @@ const linked = ref<LinkedStudent[]>([])
 const lookupFailed = ref(false)
 const lookedUp = ref(false)
 const students = computed(() => props.students ?? linked.value)
-// Follow the portal's learner, but keep one already chosen here when only the profile refreshes.
-watch([() => props.current, students], ([current, choices], [previous]) => {
-  const wanted = replacing.value?.studentId ?? (props.students && current !== previous ? current : student.value)
-  if (choices.length === 1) student.value = choices[0]!.id
-  else student.value = choices.some(s => s.id === wanted) ? wanted : ''
-}, { immediate: true })
-watch([code, student, tools], () => { codeError.value = ''; submitError.value = '' }, { deep: true })
+const allStudents = computed(() => !replacing.value || replacing.value.allStudents === true)
+const covered = computed(() => allStudents.value ? students.value
+  : students.value.filter(s => s.id === replacing.value?.studentId))
+const scopeName = computed(() => allStudents.value ? '所有关联学生' : covered.value[0]?.name ?? '')
+watch([code, tools], () => { codeError.value = ''; submitError.value = '' }, { deep: true })
 
-const chosen = computed(() => students.value.find(s => s.id === student.value))
 const codeReady = computed(() => code.value.length === PAIRING_CODE_LENGTH)
 interface QueryOption { name: string; label: string; group: string; available: boolean }
 const catalog = ref<QueryOption[]>()
@@ -256,12 +253,9 @@ function toggleReads() {
   const others = tools.value.filter(t => !Object.prototype.hasOwnProperty.call(SCOPES, t))
   tools.value = [...(allTools.value ? defaultReads() : mistakes.value), ...others]
 }
-watch(student, () => {
-  if (!replacing.value) tools.value = tools.value.filter(t => !t.startsWith('emenda_'))
-})
 const needsList = computed(() => !tools.value.includes('list_mistakes') && tools.value.some(t => t === 'get_mistake' || t === 'get_mistake_image'))
 const missing = computed(() => !codeReady.value ? '还需输入完整的配对码'
-  : !chosen.value ? '还需选择学生'
+  : !covered.value.length ? '原授权学生已取消关联'
   : !tools.value.length ? '还需选择允许查看的内容' : '')
 
 const blocked = computed(() => {
@@ -273,7 +267,8 @@ const blocked = computed(() => {
 })
 
 // A grant outlives the link to its learner, and stays here to be revoked.
-const nameOf = (grant: Grant) => students.value.find(s => s.id === grant.studentId)?.name || (props.students || lookedUp.value ? '已取消关联的学生' : '未知学生')
+const nameOf = (grant: Grant) => grant.allStudents ? '所有关联学生'
+  : students.value.find(s => s.id === grant.studentId)?.name || (props.students || lookedUp.value ? '已取消关联的学生' : '未知学生')
 function describe(list: Tool[]) {
   const reads = TOOLS.every(t => list.includes(t)) ? ['全部错题内容（含原图）']
     : TOOLS.filter(t => list.includes(t)).map(t => SCOPES[t].label)
@@ -283,8 +278,8 @@ function describe(list: Tool[]) {
   return [...reads, ...queries, ...exam].join('、')
 }
 const summary = computed(() => tools.value.some(t => t.startsWith('emenda_'))
-  ? `为${chosen.value?.name ?? ''}授权：${describe(tools.value)}`
-  : `助手将能查看${chosen.value?.name ?? ''}的${describe(tools.value)}`)
+  ? `为${scopeName.value}授权：${describe(tools.value)}`
+  : `助手将能查看${scopeName.value}的${describe(tools.value)}`)
 
 function open(event: Event) {
   if (event.target === event.currentTarget && event.target instanceof HTMLDetailsElement && event.target.open && !busy.value) void refresh()
@@ -349,7 +344,6 @@ function replace(grant: Grant) {
   if (busy.value) return
   cancelReplacement()
   replacing.value = grant
-  student.value = grant.studentId
   tools.value = [...grant.tools]
   startAnother()
 }
@@ -358,8 +352,11 @@ async function approve() {
   if (busy.value || missing.value) return
   busy.value = approving.value = true
   codeError.value = submitError.value = ''
-  const request = { replaceGrantId: replacing.value?.id, code: cleanPairingCode(code.value), studentId: student.value, tools: [...tools.value] }
-  const name = chosen.value!.name
+  const request = {
+    replaceGrantId: replacing.value?.id, code: cleanPairingCode(code.value), tools: [...tools.value],
+    ...(allStudents.value ? { allStudents: true } : { studentId: replacing.value?.studentId }),
+  }
+  const name = scopeName.value
   try {
     const response = await props.fetcher('/api/mcp/approve', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
@@ -536,12 +533,7 @@ details[open] > .grants-summary .ip-chevron { transform: rotate(180deg); }
   padding: 9px 14px 9px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: border-color 0.18s var(--ease-out-quart), background-color 0.18s var(--ease-out-quart), box-shadow 0.18s var(--ease-out-quart);
 }
-.student.only { cursor: default; }
-.student.on { border-color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated)); box-shadow: inset 0 0 0 1px var(--color-brand); }
-.student:has(:focus-visible) { outline: 2px solid color-mix(in srgb, var(--color-brand) 55%, transparent); outline-offset: 2px; }
 .avatar {
   display: grid;
   flex: none;
@@ -555,13 +547,9 @@ details[open] > .grants-summary .ip-chevron { transform: rotate(180deg); }
   font-size: 16px;
   transition: background-color 0.18s var(--ease-out-quart), color 0.18s var(--ease-out-quart);
 }
-.student.on .avatar { background: var(--color-brand); color: var(--color-on-brand); }
 .student-text, .grant-name { display: grid; flex: 1; min-width: 0; line-height: 1.45; }
 .student-text b, .grant-name b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .student-text small, .grant-name small { color: var(--color-text-tertiary); font-size: 12.5px; }
-.radio { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border: 1.5px solid var(--color-border-hover); border-radius: 50%; color: transparent; }
-.radio svg { width: 11px; height: 11px; stroke-width: 3.2; }
-.student.on .radio { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-on-brand); }
 
 /* Permissions */
 .scopes { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
@@ -669,7 +657,6 @@ li.fresh .avatar { background: var(--color-brand); color: var(--color-on-brand);
 @keyframes pulse { from { opacity: 0.9; } to { opacity: 0.45; } }
 
 @media (hover: hover) {
-  .student:not(.on, .only):hover { border-color: var(--color-border-hover); background: var(--color-surface); }
   .scope:not(.on):hover { background: var(--color-surface); }
   .btn-primary:hover:not(:disabled) { background: var(--color-brand-light); }
   .btn-quiet:hover:not(:disabled) { border-color: var(--color-border-hover); background: var(--color-surface); }

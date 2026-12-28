@@ -347,7 +347,7 @@ test('MCP teacher consent loads only linked choices and keeps revocation availab
     if (url === '/api/mcp/students') return lookupFailed ? new Response(null, { status: 503 }) : response(choices)
     if (url === '/api/mcp/approve') {
       approvals.push(JSON.parse(options.body))
-      grants.push({ id: 'grant', studentId: 'b' })
+      grants.push({ id: 'grant', allStudents: true })
       return response({})
     }
     if (url === '/api/mcp/grants/grant' && options.method === 'DELETE') {
@@ -356,7 +356,7 @@ test('MCP teacher consent loads only linked choices and keeps revocation availab
     }
     throw new Error('Unexpected request ' + url)
   }
-  const ui = component.setup({ dedicated: true, current: '', fetcher }, { expose: () => {} })
+  const ui = component.setup({ dedicated: true, fetcher }, { expose: () => {} })
   await ui.refresh()
   assert.equal(ui.lookupFailed.value, true)
   assert.equal(ui.groups.value.length, 1)
@@ -370,22 +370,28 @@ test('MCP teacher consent loads only linked choices and keeps revocation availab
   lookupFailed = false
   await ui.refresh()
   assert.equal(ui.students.value.length, 2)
-  assert.equal(ui.student.value, '')
-  ui.student.value = 'other'
+  assert.equal(ui.covered.value.length, 2)
   await ui.approve()
   assert.equal(approvals.length, 0)
   ui.code.value = 'abcdef123456'
-  ui.student.value = 'b'
   await ui.approve()
-  assert.deepEqual(approvals, [{ code: 'ABCDEF123456', studentId: 'b', tools: ['mistake_summary'] }])
+  assert.deepEqual(approvals, [{ code: 'ABCDEF123456', allStudents: true, tools: ['mistake_summary'] }])
   assert.equal(h.auth.students.value.length, 0)
+  ui.replace({ id: 'original', studentId: 'b', tools: ['mistake_summary'] })
+  assert.equal(ui.covered.value.length, 1)
+  assert.equal(ui.scopeName.value, 'B')
   choices.pop()
   await ui.refresh()
-  assert.equal(ui.student.value, 'a')
+  ui.code.value = 'abcdef123456'
+  await ui.approve()
+  assert.equal(approvals.length, 1)
+  ui.cancelReplacement()
+  assert.equal(ui.covered.value.length, 1)
   choices.pop()
   await ui.refresh()
-  assert.equal(ui.student.value, '')
+  assert.equal(ui.covered.value.length, 0)
   assert.equal(ui.grants.value.length, 1)
+  assert.equal(ui.nameOf(ui.grants.value[0]), '所有关联学生')
   await ui.revoke('grant')
   assert.equal(ui.grants.value.length, 0)
 })

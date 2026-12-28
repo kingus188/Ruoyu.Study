@@ -49,6 +49,7 @@ internal sealed class ProviderContract
                 tool.Permission != (legacy ? tool.Name : Key + "_" + tool.Name) ||
                 (!legacy && McpToolCatalog.Known(tool.Permission)) ||
                 SkillDirectory.Fallback.Any(t => t.Name == tool.Permission) ||
+                tool.Permission == McpStudentScope.ListName ||
                 tool.Version != 1 || tool.Effect is not ("read" or "write") ||
                 (legacy && tool.Effect != "read") ||
                 tool.MaxRequestBytes is < 1 or > 65536 || tool.TimeoutSeconds is < 1 or > 45 ||
@@ -62,6 +63,7 @@ internal sealed class ProviderContract
         schema.ValueKind == JsonValueKind.Object &&
         schema.TryGetProperty("type", out var type) && type.ValueEquals("object") &&
         schema.TryGetProperty("properties", out var fields) && fields.ValueKind == JsonValueKind.Object &&
+        !fields.EnumerateObject().Any(p => p.Name.Equals("studentId", StringComparison.OrdinalIgnoreCase)) &&
         schema.TryGetProperty("required", out var required) && required.ValueKind == JsonValueKind.Array &&
         required.EnumerateArray().All(k => k.ValueKind == JsonValueKind.String && fields.TryGetProperty(k.GetString()!, out _)) &&
         schema.TryGetProperty("additionalProperties", out var extra) && extra.ValueKind == JsonValueKind.False;

@@ -2,7 +2,7 @@
   <main v-if="mcpPage && isLoggedIn && (studentLanding === 'ready' || studentLanding === 'mcpOnly')">
     <WorkspaceStatus v-if="workspaceState !== 'ready'" :state="workspaceState" />
     <McpAuthorization v-else :key="userInfo?.userId" :account="userInfo?.username"
-      :students="studentLanding === 'mcpOnly' ? undefined : students" :fetcher="apiFetch" :current="selectedStudent?.id || ''"
+      :students="studentLanding === 'mcpOnly' ? undefined : students" :fetcher="apiFetch"
       @teacher="enterTeacherPortal()" @switch="logout(); showLogin()" />
   </main>
   <WorksheetUploadGuide v-else-if="guideVisible && guidePage === 'worksheet-upload'" />
@@ -170,8 +170,7 @@
           @change-password="showChangePassword = true"
           @logout="handleLogout"
         />
-        <McpGrants :key="userInfo?.userId" :students="students" :fetcher="apiFetch"
-          :current="selectedStudent?.id || ''" />
+        <McpGrants :key="userInfo?.userId" :students="students" :fetcher="apiFetch" />
       </div>
     </template>
 

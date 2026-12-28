@@ -26,7 +26,7 @@ for (const width of [390, 1280]) {
         approvals.push(body)
         if (approveStatus !== 200) return route.fulfill({ status: approveStatus })
         if (body.code !== CODE) return route.fulfill({ status: 409 })
-        grants = [...grants.filter(g => g.id !== body.replaceGrantId), { id: 'new', pending: false, studentId: body.studentId, tools: body.tools, deviceSuffix: body.code.slice(-4) }]
+        grants = [...grants.filter(g => g.id !== body.replaceGrantId), { id: 'new', pending: false, allStudents: body.allStudents, studentId: body.studentId, tools: body.tools, deviceSuffix: body.code.slice(-4) }]
         return route.fulfill({ json: { id: 'new' } })
       }
       if (request.method() === 'DELETE') {
@@ -91,14 +91,18 @@ for (const width of [390, 1280]) {
     await page.keyboard.type('9')
     assert.equal(await code.inputValue(), 'FFFF FFFF FFFF')
 
-    // The first learner and the summary scope are preselected; a wrong code is explained at the field.
+    // The scope includes both learners even though the portal has a default learner.
     await submit.click()
     await page.getByRole('alert').filter({ hasText: '配对码不对' }).waitFor()
     assert.equal(await code.getAttribute('aria-invalid'), 'true')
     assert.deepEqual(approvals.at(-1).tools, ['mistake_summary'])
-    assert.equal(approvals.at(-1).studentId, '11111111-1111-1111-1111-111111111111')
+    assert.equal(approvals.at(-1).allStudents, true)
+    assert.equal('studentId' in approvals.at(-1), false)
+    assert.equal(await page.locator('.students .student').count(), 2)
+    assert.equal(await page.getByRole('radio').count(), 0)
+    await page.getByText(/新关联的学生自动纳入授权/).waitFor()
 
-    await page.getByRole('button', { name: '全部允许' }).click()
+    await page.getByRole('button', { name: '允许全部错题' }).click()
     assert.equal(await page.getByLabel('保存报告草稿').isChecked(), false)
     assert.equal(await page.getByLabel('向学生发布报告').isChecked(), false)
     await page.getByRole('button', { name: '只留统计' }).click()
@@ -107,9 +111,9 @@ for (const width of [390, 1280]) {
     await page.getByLabel('错题原图').check()
     await page.getByRole('button', { name: '一并允许列表' }).click()
     assert.ok(await page.getByLabel('错题列表').isChecked())
-    await page.getByRole('radio', { name: /验收学生乙/ }).check({ force: true })
+    await page.getByLabel('保存报告草稿').uncheck()
     await code.fill(CODE)
-    await page.getByText('助手将能查看验收学生乙的错题统计、错题列表、错题原图').waitFor()
+    await page.getByText('助手将能查看所有关联学生的错题统计、错题列表、错题原图').waitFor()
 
     // Another refusal keeps everything that was entered.
     approveStatus = 503
@@ -128,7 +132,7 @@ for (const width of [390, 1280]) {
     await submit.click()
     await page.getByRole('heading', { name: '已授权，请回到助手完成连接' }).waitFor()
     assert.deepEqual(new Set(approvals.at(-1).tools), new Set(['mistake_summary', 'list_mistakes', 'get_mistake_image']))
-    assert.equal(approvals.at(-1).studentId, '22222222-2222-2222-2222-222222222222')
+    assert.equal(approvals.at(-1).allStudents, true)
     assert.equal(approvals.at(-1).code, CODE)
     await fits()
 
@@ -136,16 +140,16 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: '重新连接', exact: true }).click()
     await page.getByText(/请填写新配对码/).waitFor()
     assert.ok(await page.getByLabel('错题原图').isDisabled())
-    assert.ok(await page.getByRole('radio', { name: /验收学生乙/ }).isDisabled())
+    assert.equal(await page.locator('.students .student').count(), 2)
     await code.fill(CODE)
     await page.getByRole('button', { name: '确认重新连接' }).click()
     await page.getByRole('heading', { name: '已授权，请回到助手完成连接' }).waitFor()
     assert.equal(approvals.at(-1).replaceGrantId, 'new')
-    assert.equal(approvals.at(-1).studentId, approvals.at(-2).studentId)
+    assert.equal(approvals.at(-1).allStudents, true)
     assert.deepEqual(approvals.at(-1).tools, approvals.at(-2).tools)
 
     // Revoking asks first, reports a failure, and only then removes the assistant.
-    const revoke = page.getByRole('button', { name: /撤销授权：验收学生乙/ }), dialog = page.getByRole('dialog')
+    const revoke = page.getByRole('button', { name: /撤销授权：所有关联学生/ }), dialog = page.getByRole('dialog')
     await revoke.click()
     await dialog.getByRole('button', { name: '取消' }).click()
     assert.equal(grants.length, 1)
@@ -220,14 +224,13 @@ for (const width of [360, 1280]) {
     choices = [{ id: 'a', name: '甲' }, { id: 'b', name: '乙' }]
     await page.getByRole('button', { name: '重新获取关联学生' }).click()
 
-    // Several learners need an explicit choice.
+    // The same account-wide scope applies to teacher-only sessions.
     await page.getByLabel('输入配对码').fill(CODE)
-    await page.getByText('还需选择学生').waitFor()
-    assert.ok(await page.getByRole('button', { name: '确认永久授权' }).isDisabled())
-    await page.getByRole('radio', { name: '乙' }).check({ force: true })
+    assert.equal(await page.locator('.students .student').count(), 2)
+    assert.ok(await page.getByRole('button', { name: '确认永久授权' }).isEnabled())
     await page.getByRole('button', { name: '确认永久授权' }).click()
     await page.getByRole('heading', { name: '已授权，请回到助手完成连接' }).waitFor()
-    assert.deepEqual(approved, { code: CODE, studentId: 'b', tools: ['mistake_summary'] })
+    assert.deepEqual(approved, { code: CODE, allStudents: true, tools: ['mistake_summary'] })
     await page.getByText('已取消关联的学生').waitFor()
 
     assert.equal(await page.getByRole('link', { name: '返回学生端' }).count(), 0)

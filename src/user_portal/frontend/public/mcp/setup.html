@@ -48,11 +48,11 @@
     <span id="install-status" role="status">请将括号中的内容替换为本页 HTTPS 地址。</span>
   </section>
   <h2>收到配对码后再登录</h2>
-  <p>在 5 分钟内打开<a href="/mcp/authorize">助手授权页</a>，本人登录后输入刚收到的 12 位配对码。选好学生，在「允许查看的内容」中按模块或逐项勾选，再点击「确认永久授权」。已有连接只保留原来的权限，更改权限需要撤销后重新配对。</p>
+  <p>在 5 分钟内打开<a href="/mcp/authorize">助手授权页</a>，本人登录后输入刚收到的 12 位配对码。在「允许查看的内容」中勾选权限，点击「确认永久授权」。一次授权覆盖账号下所有关联学生，包括以后新增的学生。解除关联后，助手将无法再访问该学生。已有的单人授权可撤销后重新配对。</p>
   <p>WorkBuddy 用户请先确认允许助手在本机用户配置 <code>~/.workbuddy/mcp.json</code> 中保存长期明文凭据。请勿分享该文件。授权后等待助手写入配置，重新加载 MCP 或重启 WorkBuddy，在新对话中确认 ruoyu 工具已加载。</p>
   <section id="examples" aria-labelledby="examples-title">
     <h2 id="examples-title">连好助手后，可以这样问</h2>
-    <p>选一个话题，把第一句话发给助手。等它回复后，在同一个对话里接着问。助手只能查询你已授权的学生和内容。</p>
+    <p>选一个话题，把第一句话发给助手。等它回复后，在同一个对话里接着问。账号关联多名学生时，可以说出学生姓名，也可以让助手分别查询每位学生。</p>
     <details open>
       <summary><strong>错题本</strong> · 哪一科的错题最多？</summary>
       <small>需要勾选「错题统计」</small>
@@ -134,7 +134,7 @@
     <ol>
       <li>Proceed only on the user's request. Resolve all paths from the trusted HTTPS origin of this page, including its port. Reject embedded credentials and redirects. Use a native client without cookies or an Origin header.</li>
       <li>Check for Streamable HTTP support, secure credential storage and private polling. If unavailable, explain the missing capability and manual steps. Never ask for passwords or tokens in chat. Preserve other servers. Reuse a verified working <code>ruoyu</code> connection at this origin's <code>/mcp</code>. Stop on a conflicting server name.</li>
-      <li>Start one local task. Send an empty <code>POST /api/mcp/device</code>. On 200 keep <code>device</code> private in memory. Show only the 12-character <code>code</code> and the absolute authorization link (path <code>/mcp/authorize</code>). Direct the user there to approve a student and tools. Never put codes in URLs or approve on the user's behalf.</li>
+      <li>Start one local task. Send an empty <code>POST /api/mcp/device</code>. On 200 keep <code>device</code> private in memory. Show only the 12-character <code>code</code> and the absolute authorization link (path <code>/mcp/authorize</code>). Direct the user there to approve tools for all current and future linked students. Never put codes in URLs or approve on the user's behalf.</li>
       <li>In the same task every <code>interval</code> seconds (5), send <code>POST /api/mcp/token</code> with <code>Content-Type: application/json</code> and <code>{"code":"&lt;code&gt;","device":"&lt;device&gt;"}</code> using the original values. Continue on 202 without waiting for chat. Stop after <code>expiresIn</code> seconds (300 from start), cancellation or any unexpected status. Report only the failed step and status. Never automatically replace the code.</li>
       <li>On 200 stop polling. Store <code>token</code> in the client's secret store. Configure server <code>ruoyu</code> with Streamable HTTP at the absolute URL for <code>/mcp</code> and <code>Authorization: Bearer &lt;token&gt;</code> via secure credential reference. Keep secrets out of project files, command arguments, logs and chat. If saving fails, ask the user to revoke this grant in the portal.</li>
       <li>Reload the connection and run MCP <code>initialize</code>, <code>notifications/initialized</code> and <code>tools/list</code>. Compare tool names with approved <code>tools</code> from redemption. Report status and tool names only. Do not read student records for verification. On 401 request fresh user approval before pairing again.</li>

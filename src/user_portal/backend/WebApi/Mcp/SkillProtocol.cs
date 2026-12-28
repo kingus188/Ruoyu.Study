@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using ModelContextProtocol;
+using Microsoft.AspNetCore.Http.Features;
 using ModelContextProtocol.Protocol;
 
 namespace WebApi.Mcp;
@@ -79,7 +80,7 @@ internal sealed class SkillProtocol(RequestDelegate next)
             }
             var router = http.RequestServices.GetRequiredService<ProviderRouter>();
             var skills = http.RequestServices.GetRequiredService<SkillDirectory>();
-            var result = await DispatchAsync(router, skills, access, method, args, ct);
+            var result = await DispatchAsync(http, router, skills, access, method, args, ct);
             if (result == null) { await Error(-32601, "Method not found."); return; }
             if (!await access.StillGrantedAsync(ct)) { await Error(-32602, "Access denied."); return; }
             ProviderRouter.Observe(ProviderRouter.ClientPath.Native);
@@ -103,7 +104,7 @@ internal sealed class SkillProtocol(RequestDelegate next)
     private static bool Object(JsonElement obj, string field, out JsonElement value) =>
         obj.TryGetProperty(field, out value) && value.ValueKind == JsonValueKind.Object;
 
-    private static async Task<object?> DispatchAsync(ProviderRouter router, SkillDirectory directory,
+    private static async Task<object?> DispatchAsync(HttpContext http, ProviderRouter router, SkillDirectory directory,
         ProviderAccess access, string method, JsonElement args, CancellationToken ct)
     {
         const string resultType = "complete", cacheScope = "private";
@@ -132,12 +133,17 @@ internal sealed class SkillProtocol(RequestDelegate next)
                 if (inputs.ValueKind != JsonValueKind.Object) throw new McpException("Invalid arguments.");
                 call.Arguments = inputs.Deserialize<Dictionary<string, JsonElement>>();
             }
-            var result = await directory.InvokeAsync(access, call, ct);
+            var result = http.Features.GetRequiredFeature<McpStudentScope>().Bind(http, call)
+                ?? await directory.InvokeAsync(http.Features.GetRequiredFeature<ProviderAccess>(), call, ct);
             return new { resultType, result.Content, result.IsError, result.StructuredContent };
         }
         if (method is not ("tools/list" or "resources/list" or "resources/read" or "skills/list" or "skills/get")) return null;
         var visible = await router.ListAsync(access, [], null, ct);
-        if (method == "tools/list") return new { resultType, ttlMs, cacheScope, visible.Tools };
+        if (method == "tools/list")
+        {
+            var catalog = http.Features.GetRequiredFeature<McpStudentScope>().Describe(visible);
+            return new { resultType, ttlMs, cacheScope, catalog.Tools };
+        }
         var packages = await directory.AvailableAsync(access, visible.Tools, ct);
         if (method == "skills/list") return new { resultType, ttlMs, cacheScope, skills = packages.Select(p => p.Metadata) };
         var uri = String(args, "uri");

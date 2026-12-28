@@ -59,7 +59,8 @@ internal sealed class SkillFixture
         {
             args["name"] = call.Name;
             args["arguments"] = call.Arguments!;
-            ((Dictionary<string, object>)args["_meta"])["ruoyu.study/release"] = call.Meta!["ruoyu.study/release"]!;
+            if (call.Meta?["ruoyu.study/release"] is { } release)
+                ((Dictionary<string, object>)args["_meta"])["ruoyu.study/release"] = release;
         }
         if (cursor != null) args["cursor"] = cursor;
         using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")

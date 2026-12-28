@@ -7,10 +7,11 @@ namespace WebApi.Mcp;
 public sealed class McpGrants
 {
     internal sealed record Grant(Guid Id, string Owner, string StudentId, string? Phone,
-        string[] Tools, string DeviceSuffix)
+        string[] Tools, string DeviceSuffix, bool AllStudents = false)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public bool Pending { get; init; }
+        internal string[] IssuedTools => AllStudents ? [.. Tools, McpStudentScope.ListName] : Tools;
         public override string ToString() => Id.ToString();
     }
     private sealed record Pairing(string DeviceHash, DateTimeOffset Deadline, Grant? Approved = null, bool Replace = false);
@@ -100,7 +101,7 @@ public sealed class McpGrants
             if (replace)
             {
                 var previous = (await ActiveAsync(grant.Owner, ct)).SingleOrDefault(g => g.Id == grant.Id);
-                if (previous == null || previous.StudentId != grant.StudentId
+                if (previous == null || previous.AllStudents != grant.AllStudents || previous.StudentId != grant.StudentId
                     || !previous.Tools.Order().SequenceEqual(grant.Tools.Order())
                     || pending.Values.Any(p => p.Approved?.Id == grant.Id)) return false;
                 grant = grant with { Tools = previous.Tools };
@@ -145,7 +146,7 @@ public sealed class McpGrants
                 Save(updated);
             }
             pending.Remove(code);
-            return Results.Ok(new { token, grant.Id, grant.Tools, endpoint = "/mcp" });
+            return Results.Ok(new { token, grant.Id, tools = grant.IssuedTools, endpoint = "/mcp" });
         }
         finally { gate.Release(); }
     }

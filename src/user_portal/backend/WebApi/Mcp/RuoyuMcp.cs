@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.Features;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
@@ -88,7 +89,8 @@ internal static class RuoyuMcp
                 {
                     var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
                     var access = Access(http);
-                    var catalog = http!.RequestServices.GetRequiredService<McpToolCatalog>();
+                    var scope = http!.Features.GetRequiredFeature<McpStudentScope>();
+                    var catalog = http.RequestServices.GetRequiredService<McpToolCatalog>();
                     bool Allowed(Tool tool) => access.Grant.Tools.Contains(tool.Name) && catalog.Available(tool.Name);
                     var result = await next(context, ct);
                     if (Router(http) is { } router)
@@ -100,15 +102,18 @@ internal static class RuoyuMcp
                         foreach (var tool in result.Tools.Where(t => McpToolCatalog.IsPortalQuery(t.Name) && Allowed(t)))
                             visible.Tools.Add(tool);
                         ProviderRouter.Observe(ProviderRouter.ClientPath.GatewayList);
-                        return visible;
+                        return scope.Describe(visible);
                     }
                     ProviderRouter.Observe(ProviderRouter.ClientPath.LegacyList);
-                    return new ListToolsResult { Tools = result.Tools.Where(Allowed).ToList() };
+                    return scope.Describe(new ListToolsResult { Tools = result.Tools.Where(Allowed).ToList() });
                 });
                 filters.AddCallToolFilter(next => async (context, ct) =>
                 {
                     var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
-                    if (context.Params is { } call && McpToolCatalog.IsPortalQuery(call.Name))
+                    if (http == null || context.Params is not { } call) return Denied();
+                    if (http.Features.GetRequiredFeature<McpStudentScope>().Bind(http, call) is { } response)
+                        return response;
+                    if (McpToolCatalog.IsPortalQuery(call.Name))
                     {
                         var access = Access(http);
                         var catalog = http!.RequestServices.GetRequiredService<McpToolCatalog>();
@@ -116,24 +121,23 @@ internal static class RuoyuMcp
                         budget.CancelAfter(TimeSpan.FromSeconds(45));
                         if (!access.Grant.Tools.Contains(call.Name) || !catalog.Available(call.Name) ||
                             call.Meta?.ContainsKey("ruoyu.study/release") == true ||
-                            call.Arguments?.Keys.Any(key => key.Equals("studentId", StringComparison.OrdinalIgnoreCase)) == true ||
                             !await access.StillGrantedAsync(budget.Token))
                             return Denied();
                         var result = await next(context, budget.Token);
                         return await access.StillGrantedAsync(budget.Token) ? result : Denied();
                     }
-                    if (Router(http) is { } router && context.Params is { } request)
+                    if (Router(http) is { } router)
                     {
                         if (Skills(http) is { } skills)
                         {
-                            if (SkillDirectory.Fallback.Any(t => t.Name == request.Name))
+                            if (SkillDirectory.Fallback.Any(t => t.Name == call.Name))
                             {
                                 ProviderRouter.Observe(ProviderRouter.ClientPath.SkillTool);
-                                return await skills.FallbackAsync(Access(http), request, ct);
+                                return await skills.FallbackAsync(Access(http), call, ct);
                             }
-                            return await skills.InvokeAsync(Access(http), request, ct);
+                            return await skills.InvokeAsync(Access(http), call, ct);
                         }
-                        return await router.InvokeAsync(Access(http), request, ct);
+                        return await router.InvokeAsync(Access(http), call, ct);
                     }
                     return await next(context, ct);
                 });
