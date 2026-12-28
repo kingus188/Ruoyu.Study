@@ -1,7 +1,7 @@
 <template>
   <span class="question-text"
     ><template v-for="(part, i) in parts" :key="i"
-      ><img v-if="part.image" :src="part.image" alt="题图" /><span v-else-if="part.math" v-html="part.math"></span
+      ><img v-if="part.image" :src="part.image" alt="题图" loading="lazy" decoding="async" /><span v-else-if="part.math" v-html="part.math"></span
       ><template v-else>{{ part.text }}</template></template
     ></span
   >

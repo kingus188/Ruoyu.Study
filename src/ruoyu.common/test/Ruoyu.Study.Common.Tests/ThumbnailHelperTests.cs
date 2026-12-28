@@ -326,6 +326,36 @@ public class ThumbnailHelperTests
     }
 
     [Fact]
+    public async Task GetOrGenerateThumbnailAsync_ConcurrentCacheMiss_GeneratesOnce()
+    {
+        using var testImage = RasterFixture.Create(100, 100);
+        using var imageBytes = new MemoryStream();
+        await testImage.WriteAsync(imageBytes, MagickFormat.Jpeg);
+        var bytes = imageBytes.ToArray();
+        var uploads = 0;
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(s => s.ObjectExistsAsync("uploads/photo_small.jpg"))
+            .ReturnsAsync(() => Volatile.Read(ref uploads) > 0);
+        mockOss.Setup(s => s.DownloadAsync("uploads/photo.jpg"))
+            .ReturnsAsync(() => new MemoryStream(bytes, writable: false));
+        mockOss.Setup(s => s.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<OssBucket>(), It.IsAny<string?>()))
+            .ReturnsAsync(() =>
+            {
+                Interlocked.Increment(ref uploads);
+                return "uploads/photo_small.jpg";
+            });
+        mockOss.Setup(s => s.GetPresignedUrlAsync("uploads/photo_small.jpg", 3600))
+            .ReturnsAsync("https://cdn.example.com/photo_small.jpg");
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+            ThumbnailHelper.GetOrGenerateThumbnailAsync("uploads/photo.jpg", "small", mockOss.Object)));
+
+        Assert.All(results, result => Assert.Equal("https://cdn.example.com/photo_small.jpg", result.url));
+        mockOss.Verify(s => s.DownloadAsync("uploads/photo.jpg"), Times.Once);
+        mockOss.Verify(s => s.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<OssBucket>(), It.IsAny<string?>()), Times.Once);
+    }
+
+    [Fact]
     public async Task GetOrGenerateThumbnailAsync_GenerationFails_FallsBackToOriginal()
     {
         var mockOss = new Mock<IOssService>();

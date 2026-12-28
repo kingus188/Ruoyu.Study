@@ -16,6 +16,9 @@ public static class ThumbnailHelper
 {
     private const int DefaultMaxPixel = 800;
     private const string JpegContentType = "image/jpeg";
+    private static readonly SemaphoreSlim Decoders = new(Math.Clamp(Environment.ProcessorCount, 1, 4));
+    private static readonly SemaphoreSlim[] RenderSlots = Enumerable.Range(0, 64)
+        .Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
     /// <summary>支持的缩略图尺寸及最大像素</summary>
     public static readonly Dictionary<string, int> SizeMap = new()
@@ -118,11 +121,23 @@ public static class ThumbnailHelper
             return (cachedUrl, expirySeconds);
         }
 
-        // 生成缩略图
+        var slot = RenderSlots[(uint)StringComparer.Ordinal.GetHashCode(thumbnailPath) % RenderSlots.Length];
+        await slot.WaitAsync();
         try
         {
-            using var originalStream = await ossService.DownloadAsync(objectPath);
-            await GenerateThumbnailAsync(originalStream, objectPath, size, ossService);
+            if (await ossService.ObjectExistsAsync(thumbnailPath))
+            {
+                var cachedUrl = await ossService.GetPresignedUrlAsync(thumbnailPath, expirySeconds);
+                return (cachedUrl, expirySeconds);
+            }
+
+            await Decoders.WaitAsync();
+            try
+            {
+                using var originalStream = await ossService.DownloadAsync(objectPath);
+                await GenerateThumbnailAsync(originalStream, objectPath, size, ossService);
+            }
+            finally { Decoders.Release(); }
 
             var thumbnailUrl = await ossService.GetPresignedUrlAsync(thumbnailPath, expirySeconds);
             return (thumbnailUrl, expirySeconds);
@@ -134,6 +149,7 @@ public static class ThumbnailHelper
             var fallbackUrl = await ossService.GetPresignedUrlAsync(objectPath, expirySeconds);
             return (fallbackUrl, expirySeconds);
         }
+        finally { slot.Release(); }
     }
 
     /// <summary>

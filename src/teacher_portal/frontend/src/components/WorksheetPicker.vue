@@ -154,7 +154,7 @@
                 v-if="(q.contentFormat !== 'rich' || (!q.content && !q.options.length)) && extraPictures(q).length"
                 class="figures"
               >
-                <img v-for="src in extraPictures(q)" :key="src" :src="src" alt="题目配图" class="diagram" />
+                <img v-for="src in extraPictures(q)" :key="src" :src="src" alt="题目配图" class="diagram" loading="lazy" decoding="async" />
               </div>
             </li>
           </ol>
@@ -195,7 +195,7 @@
                     v-if="(q.contentFormat !== 'rich' || (!q.content && !q.options.length)) && extraPictures(q).length"
                     class="figures"
                   >
-                    <img v-for="src in extraPictures(q)" :key="src" :src="src" alt="题目配图" class="diagram" />
+                    <img v-for="src in extraPictures(q)" :key="src" :src="src" alt="题目配图" class="diagram" loading="lazy" decoding="async" />
                   </div>
                 </div>
                 <div class="order" role="group" :aria-label="'第 ' + (i + 1) + ' 题'">

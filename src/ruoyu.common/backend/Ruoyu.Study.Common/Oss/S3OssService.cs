@@ -131,16 +131,28 @@ public class S3OssService : IOssService
     public async Task CopyObjectAsync(string sourcePath, string destPath)
     {
         _prefixValidator?.ValidateWritePath(destPath);
-        using var stream = await DownloadAsync(sourcePath);
         await EnsureBucketExistsAsync();
+        var stat = await _internalClient.StatObjectAsync(new StatObjectArgs()
+            .WithBucket(_bucketName).WithObject(sourcePath));
+        if (string.Equals(stat.ContentType, JpegContentType, StringComparison.OrdinalIgnoreCase))
+        {
+            var copyObjectArgs = new CopyObjectArgs()
+                .WithBucket(_bucketName)
+                .WithObject(destPath)
+                .WithCopyObjectSource(new CopySourceObjectArgs()
+                    .WithBucket(_bucketName)
+                    .WithObject(sourcePath));
+            await _internalClient.CopyObjectAsync(copyObjectArgs);
+            return;
+        }
 
+        using var stream = await DownloadAsync(sourcePath);
         var putObjectArgs = new PutObjectArgs()
             .WithBucket(_bucketName)
             .WithObject(destPath)
             .WithStreamData(stream)
-            .WithObjectSize(stream.Length)
+            .WithObjectSize(stat.Size)
             .WithContentType(JpegContentType);
-
         await _internalClient.PutObjectAsync(putObjectArgs);
     }
 
