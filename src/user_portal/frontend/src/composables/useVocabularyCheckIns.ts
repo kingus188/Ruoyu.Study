@@ -1,5 +1,6 @@
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { useAuth } from './useAuth'
+import { offlineOr, withDeadline } from '../utils/requestDeadline'
 import { monthRange, weekRange, type VocabularyCheckIns } from '../types/vocabularyCheckIns'
 
 /**
@@ -25,23 +26,27 @@ export function useVocabularyCheckIns() {
     return result.data as VocabularyCheckIns
   }
 
+  const shown = (key: string) => month.value?.days[0]?.date.slice(0, 7) === key
   async function loadWeek() {
     weekRequest?.abort()
     const id = studentId.value, epoch = generation, sequence = ++weekSequence
     if (!id) return
     const controller = new AbortController(); weekRequest = controller
     const valid = () => !disposed && epoch === generation && sequence === weekSequence && studentId.value === id && !controller.signal.aborted
-    weekLoading.value = true; weekError.value = ''
+    weekLoading.value = true
     try {
-      const clockResponse = await apiFetch('/api/learning/clock', { signal: controller.signal, cache: 'no-store' })
-      const clock = await clockResponse.json()
+      const { clockResponse, clock } = await withDeadline(controller.signal, async signal => {
+        const clockResponse = await apiFetch('/api/learning/clock', { signal, cache: 'no-store' })
+        return { clockResponse, clock: await clockResponse.json() }
+      })
       if (!clockResponse.ok || clock?.success !== true || !/^\d{4}-\d{2}-\d{2}$/.test(clock.data?.today)) throw new Error('Learning clock unavailable')
       if (!valid()) return
       const { from, to } = weekRange(clock.data.today)
-      const data = await fetchRange(id, from, to, controller.signal)
-      if (valid()) week.value = data
+      const data = await withDeadline(controller.signal, signal => fetchRange(id, from, to, signal))
+      if (valid()) { week.value = data; weekError.value = '' }
     } catch {
-      if (valid()) weekError.value = '打卡记录暂时不可用，请重试'
+      // The minute refresh stays silent while the last read is still on screen.
+      if (valid() && !week.value) weekError.value = offlineOr('打卡记录暂时不可用，请重试')
     } finally { if (!disposed && epoch === generation && sequence === weekSequence) weekLoading.value = false }
   }
 
@@ -53,13 +58,14 @@ export function useVocabularyCheckIns() {
     if (!id || !key) return
     const controller = new AbortController(); monthRequest = controller
     const valid = () => !disposed && epoch === generation && sequence === monthSequence && studentId.value === id && !controller.signal.aborted
-    monthLoading.value = true; monthError.value = ''
+    monthLoading.value = true
+    if (!shown(key)) monthError.value = ''
     try {
       const { from, to } = monthRange(key)
-      const data = await fetchRange(id, from, to, controller.signal)
-      if (valid()) month.value = data
+      const data = await withDeadline(controller.signal, signal => fetchRange(id, from, to, signal))
+      if (valid()) { month.value = data; monthError.value = '' }
     } catch {
-      if (valid()) monthError.value = '打卡日历暂时不可用，请重试'
+      if (valid() && !shown(key)) monthError.value = offlineOr('打卡日历暂时不可用，请重试')
     } finally { if (!disposed && epoch === generation && sequence === monthSequence) monthLoading.value = false }
   }
 

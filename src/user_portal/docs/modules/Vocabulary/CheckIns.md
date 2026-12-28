@@ -1,6 +1,6 @@
 # 学生背单词打卡日历
 
-“日常 → 背单词 → 今日”顶部显示打卡记录，用累计与连续天数鼓励学生坚持。业务口径唯一引用 Student
+“日常 → 背单词 → 今日”在今日任务卡下方显示打卡记录，用累计与连续天数鼓励学生坚持。业务口径唯一引用 Student
 [CheckIns](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/CheckIns.md) 与
 [Vocabulary Learning 术语](../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)（Cumulative Check-in Days、Check-in Streak），
 本门户不计算打卡状态。
@@ -18,15 +18,15 @@ BFF 只向 Student 发送规范的学生 ID、所选日期范围与固定 +480 �
 
 ## 页面行为
 
-`VocabularyCheckIns.vue` 与 `useVocabularyCheckIns.ts` 挂在 `VocabularyLearning` 的今日区域最上方（有无进行中计划都显示），
+`VocabularyCheckIns.vue` 与 `useVocabularyCheckIns.ts` 挂在 `VocabularyLearning` 的今日任务卡之后、单元突击之前（桌面在两者下方；有无进行中计划都显示），
 答题时随今日区域一起让位（桌面隐藏、手机被全屏答题层覆盖）。
 
 - 摘要条默认折叠月历，有连续记录时大字优先显示“已连续打卡 M 天”，小字显示“累计已打卡 N 天”；没有连续记录时大字显示累计“已打卡 N 天”，小字显示“每一天的坚持都算数”，首次打卡前显示“从今天开始积累”，不显示“连续 0 天”。右侧本周周一到周日 7 个圆点（已打卡点亮，未打卡与无计划灰色，
-  今天未完成为描边高亮，未来为虚线）及星期标签。条高约一行，手机上不明显下推“学习今日新词”等按钮。
-- 点击摘要条展开/收起月历（`aria-expanded`）；首次展开才读取当月。The month calendar starts on Monday. Day tiles fill each column, about 44 px tall on narrow screens and 52 px when the calendar is wide. A checked-in day has a green fill and a check mark, and checked-in days next to each other in the same week join into one band. A missed day has a grey fill and a short dash. A no-plan day has a faint outline. Future days show only a faint date. Today has a brand-colour ring, and a pulsing dot under the date while today is unfinished. Each tile is read as "N日 state", with "（今天）" added for today. Under the month title the calendar shows "已打卡 N 天 · 未打卡 M 天" for that month, or "这个月还没有打卡" when there are no check-ins. The legend at the bottom uses the tile colours.
+  今天未完成为描边高亮，未来为虚线）及星期标签。条高约一行。The strip adapts to its own width: below 600 px it drops the badge and the 查看日历 text.
+- 点击摘要条展开/收起月历（`aria-expanded`）；首次展开才读取当月。The page scrolls just far enough to show the opened calendar. A calendar opened before the first read returns loads its month when that read arrives. If that read fails, only the message with its retry shows until the retry succeeds. A successful retry returns the keyboard focus to the strip. The month calendar starts on Monday. Day tiles fill each column, about 44 px tall on narrow screens and 52 px when the calendar is wide. A checked-in day has a green fill and a check mark, and checked-in days next to each other in the same week join into one band. A missed day has a grey fill and a short dash. A no-plan day has a faint outline. Future days show only a faint date. Today has a brand-colour ring, and a pulsing dot under the date while today is unfinished. Each tile is read as "N日 state", with "（今天）" added for today. Under the month title the calendar shows "已打卡 N 天 · 未打卡 M 天" for that month, or "这个月还没有打卡" when there are no check-ins. The legend at the bottom uses the tile colours and marks. In forced-colours mode every state keeps a mark or an outline.
   上一月/下一月只能在最早计划所在月与当前月之间切换。When another month is shown, a 回到本月 button appears beside the title. While a month loads, the month buttons stay usable (a new read replaces the one in flight), and the calendar draws placeholder tiles for that month's dates instead of collapsing. When a month button becomes disabled at the first or current month, focus moves to the other month button. v1 不支持点开某天。
 - 本周与月份按服务端 `/api/learning/clock` 返回的日期请求，固定北京时间；可见页面每分钟刷新一次。今日快照的打卡状态变化或答题层开关时刷新摘要条与已展开的月份。
-- 读取失败显示“打卡记录暂时不可用，请重试”或“打卡日历暂时不可用，请重试”并可重试，不显示原始响应。切换学生、退出、
+- 读取失败显示“打卡记录暂时不可用，请重试”或“打卡日历暂时不可用，请重试”并可重试，不显示原始响应。Without a connection both say “网络断开了，联网后请重试”.切换学生、退出、
   重新读取或卸载时取消在途请求，迟到响应不覆盖当前数据；切换学生收起月历。
 
 ## 验证

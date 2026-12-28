@@ -1,5 +1,5 @@
 <template>
-  <header class="rizhi-head" :class="`rizhi-head--${tone}`">
+  <header class="rizhi-head" :class="[`rizhi-head--${tone}`, { 'is-compact': compact }]">
     <RizhiLandscape class="rizhi-head-scene" :tone="tone" :width="375" :height="178" :sun-x="300" :sun-y="62" />
     <div class="rizhi-head-copy">
       <p class="rizhi-head-eyebrow"><span>{{ eyebrow }}</span><span lang="en">{{ eyebrowEn }}</span></p>
@@ -27,7 +27,9 @@ withDefaults(defineProps<{
   title?: string
   sub?: string
   tone?: 'qing' | 'dai'
-}>(), { title: '', sub: '', tone: 'qing' })
+  /** On a short phone, keep only the title: for a page whose main action must stay on the first screen. */
+  compact?: boolean
+}>(), { title: '', sub: '', tone: 'qing', compact: false })
 
 const MONTHS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二']
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
@@ -169,5 +171,14 @@ const date = computed(() => {
   .rizhi-head-copy { align-self: flex-start; }
   .rizhi-head-date { display: none; }
   .rizhi-head-sub { color: var(--color-text-secondary); }
+}
+
+@media (max-width: 480px) and (max-height: 740px), (max-width: 1023px) and (max-height: 480px) {
+  .rizhi-head.is-compact { min-height: 0; padding-block: 16px 14px; }
+  .is-compact :is(.rizhi-head-eyebrow, .rizhi-head-sub) { display: none; }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 480px) {
+  .rizhi-head.is-compact { padding-block: 8px; }
 }
 </style>

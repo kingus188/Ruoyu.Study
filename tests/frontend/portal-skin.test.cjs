@@ -306,7 +306,7 @@ test('subject pills, filled buttons and brand tints come from tokens', () => {
   assert.doesNotMatch(picker, /background: var\(--color-brand\);\s*color: #fff;/, 'text on the brand fill is --color-on-brand')
   const vocabulary = read('src/user_portal/frontend/src/components/VocabularyLearning.vue')
   assert.match(vocabulary, /button\.practice-entry \{[^}]*var\(--vocab-tint, var\(--color-accent-green-bg\)\);[^}]*var\(--tint-brand-border\);/, 'the unit sprint card keeps the accent green in paper')
-  assert.match(vocabulary, /:root\[data-skin="rizhi"\] \.learning, :root\[data-skin="rizhi"\] \.study \{ --vocab-tint: var\(--tint-brand\); \}/, '日知 tints the card, including the teleported study layer, with the role colour')
+  assert.match(vocabulary, /:root\[data-skin="rizhi"\] \.learning, :root\[data-skin="rizhi"\] \.study, :root\[data-skin="mingchuang"\] \.learning, :root\[data-skin="mingchuang"\] \.study \{ --vocab-tint: var\(--tint-brand\); \}/, '日知 tints the card, including the teleported study layer, with the role colour')
 })
 
 test('paper looks the same as before: new tokens default to the literals they replaced', () => {

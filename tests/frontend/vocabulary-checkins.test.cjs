@@ -35,10 +35,11 @@ function calendar(url, { firstPlanDate = shift(today, -40), total = 12, streak =
   return { studentId: student, today, firstPlanDate, totalCheckInDays: total, currentStreak: streak, days }
 }
 
+let online = true
 function harness(fetchImpl) {
   const lifecycle = [], requests = []
   const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref({ id: 'student-a' }), apiFetch: async (url, options) => { requests.push({ url, options }); return url === '/api/learning/clock' ? reply({today, now:today+'T04:00:00Z',offsetMinutes:480}) : fetchImpl(url, options) } }
-  const context = vm.createContext({ console, AbortController, Response, URL, Date, setInterval:()=>0, clearInterval:()=>{} })
+  const context = vm.createContext({ console, AbortController, Response, URL, Date, setInterval:()=>0, clearInterval:()=>{}, setTimeout, clearTimeout, navigator: { get onLine() { return online } } })
   const cache = new Map()
   function load(filename, source = fs.readFileSync(filename, 'utf8')) {
     if (cache.has(filename)) return cache.get(filename)
@@ -49,6 +50,7 @@ function harness(fetchImpl) {
       if (name.endsWith('useAuth')) return { useAuth: () => auth }
       if (name.endsWith('useVocabularyCheckIns')) return load(path.join(frontend, 'src/composables/useVocabularyCheckIns.ts'))
       if (name.endsWith('/types/vocabularyCheckIns')) return load(path.join(frontend, 'src/types/vocabularyCheckIns.ts'))
+      if (name.endsWith('/utils/requestDeadline')) return load(path.join(frontend, 'src/utils/requestDeadline.ts'))
       throw Error(`Unexpected import ${name}`)
     }, exports)
     return exports
@@ -204,13 +206,48 @@ for (const action of ['switch', 'logout', 'dispose', 'reload']) test(`late check
   if (action !== 'dispose') h.dispose()
 })
 
+test('without a connection the strip and the calendar say so', async t => {
+  online = false; t.after(() => { online = true })
+  const h = composable(() => { throw new TypeError('offline') }); await flush()
+  assert.equal(h.state.weekError.value, '网络断开了，联网后请重试')
+  await h.state.loadMonth('2026-11'); assert.equal(h.state.monthError.value, '网络断开了，联网后请重试')
+  h.dispose()
+})
+
 test('a failed read shows a retryable message and a retry restores the strip', async () => {
   let failing = true
   const p = page(url => failing ? new Response('private', { status: 503 }) : reply(calendar(url)))
   await flush()
+  p.ui.toggle(); await flush()
+  assert.doesNotMatch(await p.html(), /class="calendar"/, 'no empty calendar below the message')
+  p.ui.toggle()
   assert.match(text(await p.html()), /打卡记录暂时不可用，请重试/)
   assert.doesNotMatch(await p.html(), /private/)
   failing = false; await p.ui.loadWeek(); await flush()
   assert.match(text(await p.html()), /已打卡 12 天/)
+  p.dispose()
+})
+
+test('a refresh that fails keeps the days already on screen and the strip names each day', async () => {
+  let failing = false
+  const p = page(url => failing ? new Response('private', { status: 503 }) : reply(calendar(url)))
+  await flush(); failing = true; await p.ui.loadWeek(); await flush()
+  assert.match(text(await p.html()), /已打卡 12 天/)
+  assert.doesNotMatch(await p.html(), /打卡记录暂时不可用/)
+  assert.match(await p.html(), /role="img" aria-label="本周打卡：周一[^，]+(，周[二三四五六日][^，]+){6}"/)
+  p.dispose()
+})
+
+test('a calendar opened before the first read returns names its month and loads it once the read arrives', async () => {
+  const first = deferred(); let hold = true
+  const p = page(url => hold ? first.promise.then(() => reply(calendar(url))) : reply(calendar(url)))
+  await flush(); p.ui.toggle(); await flush()
+  let html = await p.html()
+  assert.match(text(html), /打卡日历/); assert.match(text(html), /加载日历…/); assert.doesNotMatch(text(html), /0年0月/)
+  assert.equal(p.ui.canGoBack.value, false)
+  hold = false; first.resolve(); await flush()
+  html = await p.html()
+  assert.match(text(html), new RegExp(`${Number(thisMonth.slice(0, 4))}年${Number(thisMonth.slice(5))}月`))
+  assert.match(html, /aria-label="1日 /)
   p.dispose()
 })

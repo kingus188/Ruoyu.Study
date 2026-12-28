@@ -3,6 +3,7 @@ import type { VocabularyAudio } from '../types/vocabularyLearning'
 import { useQuestionAudio } from './useQuestionAudio'
 import { useAuth } from './useAuth'
 import { newId } from '../utils/uuid'
+import { offlineOr, withDeadline } from '../utils/requestDeadline'
 import type { VocabularyBook, VocabularyUnit } from '../types/vocabulary'
 
 interface Target { word: string; meaningId: string; meaning: string; partOfSpeech?: string }
@@ -71,8 +72,10 @@ export function useUnitPractice(student: Ref<string>) {
     return unit ? 'Unit ' + unit.number : '本单元'
   }
   async function request<T>(path: string, signal: AbortSignal, method = 'GET', body?: object): Promise<T> {
-    const res = await apiFetch('/api/vocabulary/' + path, { signal, method, ...(body && { body: JSON.stringify(body) }) })
-    const json = await res.json()
+    const { res, json } = await withDeadline(signal, async inTime => {
+      const res = await apiFetch('/api/vocabulary/' + path, { signal: inTime, method, ...(body && { body: JSON.stringify(body) }) })
+      return { res, json: await res.json() }
+    })
     if (signal.aborted) throw new Error('Practice request cancelled')
     if (!res.ok || json?.success !== true || !Object.prototype.hasOwnProperty.call(json, 'data'))
       throw new PracticeError(res.status, json?.errorCode ?? '')
@@ -106,8 +109,8 @@ export function useUnitPractice(student: Ref<string>) {
         error.value = '教材或单元已变更，请重新读取单元列表。'
         retryAction.value = open
       } else {
-        error.value = e instanceof PracticeError && e.status === 503 ? '单元突击服务暂时不可用，请稍后重试。'
-          : e instanceof PracticeError && e.status === 403 ? '无权访问这名学生的练习。' : '未能确认操作结果，请重试。'
+        error.value = e instanceof PracticeError && e.status === 503 ? '单元突击暂时不可用，请重试'
+          : e instanceof PracticeError && e.status === 403 ? '无权访问这名学生的练习。' : offlineOr('未能确认操作结果，请重试')
         retryAction.value = () => run(action)
       }
     }).finally(() => {
@@ -226,6 +229,7 @@ export function useUnitPractice(student: Ref<string>) {
     const type = promptType(q), choice = choiceTypes.includes(type)
     if (!unknown && (choice ? !q.options?.some(o => o.optionId === optionId) : !canSubmit.value)) return
     if (choice && !unknown) selected.value = optionId!
+    answeredUnknown.value = unknown
     const body = {questionId:q.questionId, ...(unknown ? {unknown:true} : choice ? {optionId}
       : type === 'FillLetters' ? {letters:[...letters.value]} : {answer:draft.value})}
     run(async signal => {
@@ -234,7 +238,6 @@ export function useUnitPractice(student: Ref<string>) {
         || (choice && !q.options!.some(o => o.optionId === result.correctOptionId)))
         throw new Error('Unexpected answer feedback')
       feedback.value = result
-      answeredUnknown.value = unknown
       if (unknown) {
         draft.value = ''
         letters.value = letters.value.map(() => '')

@@ -4,6 +4,7 @@ const path = require('node:path')
 const fs = require('node:fs/promises')
 const { spawn } = require('node:child_process')
 const { chromium } = require('playwright')
+const alternateClicks = require('./alternate-clicks.cjs')
 const root = path.resolve(__dirname, '../..')
 const studentId = '11111111-1111-1111-1111-111111111111'
 const captures = process.env.UNIT_PRACTICE_SCREENSHOTS
@@ -39,6 +40,7 @@ async function exercise(base, width) {
     deviceScaleFactor:width === 390 ? 2 : 1, isMobile:mobile, hasTouch:mobile,
     locale:'zh-CN', reducedMotion:'reduce'
   })
+  alternateClicks(page)
   const errors = [], submissions = [], grades = new Map()
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(id => {
@@ -117,7 +119,7 @@ async function exercise(base, width) {
   await button('日常').click()
   assert.deepEqual(await page.getByRole('tablist',{name:'词汇功能'}).getByRole('tab').allTextContents(), ['今日','学习计划','统计'])
   const entry = page.locator('.today').getByRole('button',{name:/单元突击/})
-  await page.getByText('暂无到期复习',{exact:true}).waitFor()
+  await page.getByText(/也暂无到期复习/).waitFor()
   if (!mobile) await assertDesktopFit(page, ['.portal-view'])
   await entry.scrollIntoViewIfNeeded()
   await capture(page, width, '01-entry')
@@ -253,6 +255,7 @@ async function exerciseModes(base, width) {
   const mobile = width < 600
   const page = await browser.newPage({viewport:{width,height:mobile ? 844 : 720}, deviceScaleFactor:mobile ? 2 : 1,
     isMobile:mobile, hasTouch:mobile, locale:'zh-CN', reducedMotion:'reduce'})
+  alternateClicks(page)
   const errors = [], submissions = [], starts = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(id => {
