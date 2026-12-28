@@ -443,7 +443,16 @@ adding selected inflections, including simultaneous past-tense and past-particip
 Run `node tests/frontend/vocabulary-linked-review.browser.cjs` with the built User
 Portal and the same Playwright runtime. It verifies all three linked question
 types in daily and free review at 375 px, including the relation diagram, English labels before scoring, Chinese labels after scoring, keyboard input, answer reveal
-and when target pronunciation is available.
+and when target pronunciation is available. It also covers a continuous 50-word day,
+focus after scoring, Tab staying inside the full-screen layer, a held Enter and long
+words on one line at 375 px and 1280 px. At 390 px it checks that a repeated tap answers
+nothing, that tapping on while the next question loads does not answer it, that steady quick tapping still
+gets through, and that Back closes the layer. A long meaning and its four options must fit six small
+window sizes without scrolling. At 1180 px
+it simulates an on-screen keyboard over a fill question, whose prompt stays in sight, moves between the page's tabs with the arrow
+keys, and leaves the session for the tutor. Failed reads and answers, refused answers, pronunciation and the summary
+must keep the keyboard on the next step at 375 px and 1280 px; reduced motion and forced colors are emulated. Scenarios that click faster than a learner use
+`alternate-clicks.cjs`, because the layer drops a second tap on the same spot.
 
 ## Exam reports
 

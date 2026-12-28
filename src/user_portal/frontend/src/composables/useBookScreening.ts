@@ -3,10 +3,12 @@ import type { VocabularyBook } from '../types/vocabulary'
 import { useQuestionAudio } from './useQuestionAudio'
 import type { VocabularyAudio } from '../types/vocabularyLearning'
 import { newId } from '../utils/uuid'
+import { offlineOr, withDeadline } from '../utils/requestDeadline'
 
 interface Task { id: string; bookId: string; bookName: string; total: number; answered: number; skipped: number }
 interface Question { questionId: string; position: number; word: string; options: { optionId: string; text: string }[] }
 interface Candidate { taskId: string; questionId: string; bookName: string; word: string; meaning?: string; meaningId: string; outcome: string; review: string | null }
+class ScreeningError extends Error {}
 type Fetcher = (url: string, options?: RequestInit) => Promise<Response>
 
 export type BookScreeningSession = UnwrapNestedRefs<ReturnType<typeof useBookScreening>>
@@ -20,6 +22,9 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
   const active = computed(() => !!task.value && task.value.answered + task.value.skipped < task.value.total)
   const busy = ref(false), error = ref(''), ready = ref(false)
   const displayedTask = ref<Task | null>(null)
+  // The option just pressed stays marked while it is saved, and after a failure, so 重试 says what it sends.
+  const chosen = ref<string | null>(null)
+  watch(question, () => { chosen.value = null })
   let controller: AbortController | undefined
   let retry: (() => Promise<void>) | undefined
   const reviewable = ref(0), reviewing = ref(false)
@@ -34,15 +39,17 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
   const tone = (id: string) => Math.max(0, catalog.indexOf(id)) % 5
 
   async function read<T>(path: string, signal: AbortSignal, body?: object): Promise<T> {
-    const response = await fetcher('/api/vocabulary/' + path, { signal, cache: 'no-store',
-      method: body ? 'POST' : 'GET', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) })
-    const json = await response.json()
+    const { response, json } = await withDeadline(signal, async inTime => {
+      const response = await fetcher('/api/vocabulary/' + path, { signal: inTime, cache: 'no-store',
+        method: body ? 'POST' : 'GET', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) })
+      return { response, json: await response.json() }
+    })
     signal.throwIfAborted()
     if (!response.ok || json?.success !== true) {
-      if (typeof json?.errorCode === 'string' && json.errorCode.startsWith('SCREENING_') && json.message) throw new Error(json.message)
-      if (response.status === 409) throw new Error('筛查进度已更新，请返回生词本后继续。')
-      if (response.status === 422) throw new Error('这本词书暂时无法筛查，请检查词书是否可用。')
-      throw new Error('暂时无法读取或保存，请重试。')
+      if (typeof json?.errorCode === 'string' && json.errorCode.startsWith('SCREENING_') && json.message) throw new ScreeningError(json.message)
+      if (response.status === 409) throw new ScreeningError('筛查进度已更新，请返回生词本后继续。')
+      if (response.status === 422) throw new ScreeningError('这本词书暂时无法筛查，请检查词书是否可用。')
+      throw new ScreeningError('暂时无法读取或保存，请重试。')
     }
     return json.data
   }
@@ -62,7 +69,8 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
     try { await action(current.signal); retry = undefined }
     catch (e) {
       if (!current.signal.aborted) {
-        error.value = e instanceof Error ? e.message : '请求失败，请重试。'
+        // Messages for the learner are ours; the browser's own are for a lost connection or a timeout.
+        error.value = e instanceof ScreeningError ? e.message : offlineOr('暂时无法读取或保存，请重试。')
         retry = () => run(action)
       }
     } finally { if (controller === current) busy.value = false }
@@ -137,6 +145,8 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
     const taskId = displayedTask.value.id
     const payload = { questionId: question.value.questionId, ...action }
     const wasReview = reviewing.value
+    if (busy.value) return
+    chosen.value = 'optionId' in action ? action.optionId : null
     return run(async signal => {
       await read<Task>(root + '/' + taskId + '/answers', signal, payload)
       question.value = null
@@ -171,6 +181,6 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
   }
   onMounted(() => run(summary))
   onBeforeUnmount(() => controller?.abort())
-  return { audio, task, view, pending, active, question, displayedTask, selectedBook, books, tone, busy, error, ready,
+  return { audio, chosen, task, view, pending, active, question, displayedTask, selectedBook, books, tone, busy, error, ready,
     rows, selected, page, adding, added, pick, start, close, resume, candidates, reviewable, reviewing, reviewAll: () => run(nextReview), answer, addSelected, retry: () => retry?.() }
 }

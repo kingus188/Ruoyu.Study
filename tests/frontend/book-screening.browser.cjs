@@ -71,7 +71,7 @@ async function checkBatchReview(page, task) {
     meaning: '保持', meaningId: 'meaning-' + index, outcome: index < 50 ? 'unknown' : 'wrong', review: null,
   }))
   const reviews = []
-  let failNext = false
+  let failNext = false, failAnswer = true
   const handler = async route => {
     const req = route.request(), url = new URL(req.url()), body = req.postDataJSON()
     const pending = candidates.filter(row => row.review !== 'correct')
@@ -90,6 +90,7 @@ async function checkBatchReview(page, task) {
       } } : { remaining: 0, question: null })
     }
     if (url.pathname.endsWith('/answers')) {
+      if (failAnswer) { failAnswer = false; return route.fulfill({ status: 503, json: { success: false } }) }
       const row = candidates.find(r => 'retry-' + r.questionId === body.questionId)
       assert(url.pathname.endsWith('/' + row.taskId + '/answers'))
       if (!row.review) {
@@ -123,6 +124,13 @@ async function checkBatchReview(page, task) {
     await start(2).click()
     await page.getByRole('heading', { name: 'maintain' }).waitFor()
     await page.getByRole('button', { name: '保持', exact: true }).click()
+    await page.getByRole('button', { name: '重试' }).waitFor()
+    assert.match(await page.locator('.options button.selected').innerText(), /保持/, 'the choice that 重试 sends stays marked')
+    // The first retry saves the answer but cannot read the next mistake; the second one can.
+    await page.getByRole('button', { name: '重试' }).click()
+    await page.locator('.options').waitFor({ state: 'detached' })
+    // 重试 stays where it was, and a second click at once would count as a double tap.
+    await page.waitForTimeout(500)
     await page.getByRole('button', { name: '重试' }).click()
     await page.getByRole('heading', { name: 'keep up' }).waitFor()
     await page.getByRole('button', { name: '退出复核' }).click()

@@ -108,7 +108,7 @@
       </div>
 
       <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': desktop && dailyModule === 'vocabulary' && vocabularySession, 'rizhi-page': rizhi, 'rizhi-daily': rizhiAside }">
-        <RizhiPageHead v-if="rizhi" eyebrow="学习手记" eyebrow-en="DAILY JOURNAL" sub="学贵有恒，今天也积累一点。">
+        <RizhiPageHead v-if="rizhi" eyebrow="学习手记" eyebrow-en="DAILY JOURNAL" compact sub="学贵有恒，今天也积累一点。">
           {{ greeting }}<template v-if="selectedStudent?.name">，<mark>{{ selectedStudent.name }}</mark></template>
         </RizhiPageHead>
         <div v-else class="page-overline">
@@ -121,10 +121,10 @@
           <TextbookAudio />
         </section>
         <section v-else class="vocabulary-area" aria-label="背单词">
-          <nav v-glide="'line'" class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
-            <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
-            <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习计划</button>
-            <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
+          <nav v-glide="'line'" class="vocabulary-tabs" role="tablist" aria-label="词汇功能" @keydown="moveVocabularyTab">
+            <button type="button" role="tab" :tabindex="vocabularySection === 'learning' ? 0 : -1" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
+            <button type="button" role="tab" :tabindex="vocabularySection === 'plans' ? 0 : -1" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习计划</button>
+            <button type="button" role="tab" :tabindex="vocabularySection === 'statistics' ? 0 : -1" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
           </nav>
           <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans', true)" @session="vocabularySession = $event" />
           <div v-else-if="vocabularySection === 'plans'" :key="`plan:${userInfo?.userId}:${selectedStudent?.id}`" class="plan-settings">
@@ -426,6 +426,9 @@ async function resolvePractice(token:string) {
   }
   window.alert('无法打开此试卷，请检查登录账号或重新扫码。')
 }
+// A reload during a study session keeps the layer's own history entry (useBackToClose) without the layer.
+// Step off it, or the first Back would seem to do nothing.
+if (window.history?.state?.studyLayer) window.history.back()
 // A failed chunk requires a reload. Keep the unopened destination on this history entry only.
 function clearWorkspaceLink() {
   if (!window.history?.state?.workspaceLink) return
@@ -552,6 +555,18 @@ const setVocabularySection = (section: VocabularySection, editScope = false) => 
   nextTick(() => vocabPageRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
+// Arrow keys, Home and End move between the tabs, as their role promises; Tab leaves the row.
+const moveVocabularyTab = (event: KeyboardEvent) => {
+  // With a modifier the key belongs to the browser, such as Alt+Left for Back.
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+  const tabs = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]')), from = tabs.indexOf(event.target as HTMLElement)
+  const to = ({ ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: tabs.length - 1 } as Record<string, number>)[event.key]
+  if (from < 0 || to === undefined) return
+  event.preventDefault()
+  const tab = tabs[(to + tabs.length) % tabs.length]!
+  tab.click(); tab.focus({ preventScroll: true })
+}
+
 const setDailyModule = (module: DailyModule) => {
   if (module === 'listening') unlockTextbookAudio()
   if (module !== 'vocabulary') vocabularySession.value = false
@@ -642,10 +657,8 @@ const dismissTip = () => {
 .listening-area > .listening-calendar { margin-bottom: 6px; }
 
 @media (min-width: 1024px) {
-  .ip-page:has(.listening-area) > .daily-modules { max-width: none; }
   .listening-area :deep(.checkin-strip) { padding-block: 9px; }
   .listening-area :deep(.checkin-copy) { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
-  .ip-page:has(.vocabulary-area) > .daily-modules { max-width: none; }
   /* Only the foot gives way on a short window: the heading stays where every other page has it. */
   :global(.portal-view:has(.vocabulary-area)) { padding-bottom: clamp(14px, 2.5vh, 28px); }
   :global(.portal-view:has(.is-session)) { padding-top: clamp(14px, 2.5vh, 28px); }
@@ -717,6 +730,15 @@ const dismissTip = () => {
 .vocabulary-tabs button.active {
   color: var(--color-text-primary);
   font-weight: 600;
+}
+
+@media (forced-colors: active) { .vocabulary-tabs button.active { border-bottom: 3px solid Highlight; } }
+/* A phone held sideways gives its height to today's task. */
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 480px) {
+  .rizhi-page > .rizhi-head, .ip-page:has(> .daily-modules) { gap: 10px; }
+  .ip-page:has(> .daily-modules) > .page-overline { min-height: 0; }
+  .ip-page:has(> .daily-modules) > .page-overline .cn { font-size: 18px; }
+  .vocabulary-tabs button { height: 34px; padding-bottom: 6px; }
 }
 
 .vocabulary-tabs:not([data-glide]) button.active::after {

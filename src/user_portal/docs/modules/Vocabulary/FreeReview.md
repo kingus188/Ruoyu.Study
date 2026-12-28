@@ -1,6 +1,6 @@
 # 学生无计划到期复习
 
-With no active plan, Today shows the due count. **开始学习** opens free review, **再来一组** is disabled, and students can set up books in **学习计划**. 历史 Completed/Ended 不影响入口。业务与判分契约见 Student [FreeReview](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/FreeReview.md) 和 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，不生成计划日、计划进度或打卡；已有计划仍走[每日学习](./DailyLearning.md)。
+With no active plan, Today shows the due count. **开始复习** opens free review, and **去设置词书** opens **学习计划**. Without due words, **去设置词书** is the only action. 历史 Completed/Ended 不影响入口。业务与判分契约见 Student [FreeReview](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/FreeReview.md) 和 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，不生成计划日、计划进度或打卡；已有计划仍走[每日学习](./DailyLearning.md)。
 
 ## 授权 BFF
 
@@ -25,7 +25,7 @@ done仅接受 no-due-reviews 与 no-reviewable-due-cards。无效响应、网络
 
 ## 页面与竞态
 
-today 返回无Active后读取只读 reviews，不把404学生不存在当作无计划。无到期显示“暂无到期复习”并禁用开始；有到期但无法定位出题说明词库内容无法出题，不能表示全部完成。四选项、不认识、用时、原答案载荷重试以及[专注答题层](./DailyLearning.md#专注答题层)沿用每日学习；层顶部显示剩余到期数。Free review has no daily check-in requirement.
+today 返回无Active后读取只读 reviews，不把404学生不存在当作无计划。无到期显示“暂无到期复习”，不提供开始入口；有到期但无法定位出题说明这些词现在还出不了题，并提供 **去设置词书**，不能表示全部完成。四选项、不认识、用时、原答案载荷重试以及[专注答题层](./DailyLearning.md#专注答题层)沿用每日学习；层顶部显示剩余到期数。Free review has no daily check-in requirement.
 
 reviews/next遇409 Active已存在会有界刷新到既有今日流程；不会补写计划日。自由题签发后新建计划，原题仍保持自由题事实、可以作答；刷新显示新计划真实快照，不推算进度。已判分题在同学生刷新/下一题503或404后保留结果及正确答案，正常done时专注层显示完成页。未判分过期题可替换。离开组件、切换学生、退出、卸载清空并取消，迟到响应不能恢复原学生内容。
 

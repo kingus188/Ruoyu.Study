@@ -1313,6 +1313,12 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
   .ip-alert.ip-alert > button ~ button { grid-area: 2 / 3; }
 }
 
+/* On a touch screen the only button of a message can be hit a little around its edge. */
+@media (pointer: coarse) {
+  .ip-alert.ip-alert > button:only-of-type { position: relative; }
+  .ip-alert.ip-alert > button:only-of-type::after { content: ""; position: absolute; inset: -8px -6px; }
+}
+
 .ip-alert.ip-alert > button:focus-visible {
   outline: 2px solid var(--color-accent-red);
   outline-offset: 2px;

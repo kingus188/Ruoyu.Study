@@ -36,7 +36,6 @@ const modules = [
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  max-width: 760px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -71,10 +70,12 @@ button.daily-module {
   transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.25s var(--ease-out-quart), transform 0.25s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
 }
 
-button.daily-module:hover {
-  border-color: var(--color-border-hover);
-  box-shadow: var(--shadow-hover);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  button.daily-module:hover {
+    border-color: var(--color-border-hover);
+    box-shadow: var(--shadow-hover);
+    transform: translateY(-1px);
+  }
 }
 
 button.daily-module:active {
@@ -175,8 +176,8 @@ button.daily-module.active:hover {
   justify-self: start;
   padding: 1px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-border) 55%, transparent);
+  color: var(--color-text-secondary);
   font-size: 11px;
   letter-spacing: 0.04em;
 }
@@ -200,6 +201,50 @@ button.daily-module.active:hover {
     height: 36px;
     margin-bottom: 4px;
   }
+}
+
+@media (max-width: 360px) {
+  .daily-module {
+    padding-inline: 9px;
+  }
+
+  .daily-module-name {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+
+/* Short phones keep today's action above the tab bar. */
+@media (max-width: 480px) and (max-height: 740px) {
+  .daily-module { padding-block: 10px; row-gap: 2px; }
+  .daily-module-icon { width: 30px; height: 30px; border-radius: 10px; }
+  .daily-module-icon :deep(svg) { width: 17px; height: 17px; }
+  .daily-module-sub { font-size: 11px; }
+}
+
+@media (max-width: 480px) and (max-height: 640px) {
+  .daily-module-icon { display: none; }
+  .daily-module.active::after { top: 9px; right: 9px; }
+}
+
+@media (max-width: 480px) and (max-height: 600px) {
+  .daily-module { align-content: center; }
+  .daily-module:not(.soon) .daily-module-sub { display: none; }
+}
+
+/* A phone held sideways: one line each. */
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 480px) {
+  .daily-module { grid-template-columns: 26px auto minmax(0, 1fr); align-items: center; column-gap: 8px; padding: 8px 12px; }
+  .daily-module-icon { width: 26px; height: 26px; margin: 0; border-radius: 8px; }
+  .daily-module-icon :deep(svg) { width: 15px; height: 15px; }
+  .daily-module:not(.soon) .daily-module-sub { display: none; }
+  .daily-module.soon .daily-module-sub { white-space: nowrap; }
+  .daily-module.active::after { top: calc(50% - 3.5px); }
+}
+
+/* Forced colours drop the tint and the dot that mark the current module. */
+@media (forced-colors: active) {
+  .daily-module.active { outline: 3px solid Highlight; outline-offset: -2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

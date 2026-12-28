@@ -60,7 +60,7 @@ test('the student lists never show an empty state under a failed read', () => {
 
 test('the student check-in strip stops saying it is loading once the read has failed', () => {
   const { template } = parts('src/user_portal/frontend/src/components/VocabularyCheckIns.vue')
-  assert.match(template, /weekError \? '暂时读不到打卡记录' : '正在加载打卡记录…'/)
+  assert.match(template, /weekError \? '暂时无法显示' : '正在加载打卡记录…'/)
 })
 
 test('the error-prone statistics only mention stale data when some is on screen', () => {

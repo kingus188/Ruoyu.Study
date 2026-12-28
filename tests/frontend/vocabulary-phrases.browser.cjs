@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises'), path = require('node:path')
 const { spawn } = require('node:child_process')
 const { chromium } = require('playwright')
+const alternateClicks = require('./alternate-clicks.cjs')
 const motionSettled = require('./motion-settled.cjs')
 const root = path.resolve(__dirname, '../..'), errors = [], external = []
 const examples = { phrase: 3, five: 5, apostrophe: 3, hyphen: 2, long: 2, single: 1, unicode: 2 }
@@ -46,6 +47,7 @@ async function layout(page) {
 async function open(width, height, free, example, direction = 'FillLetters') {
   await control({ reset: true }); await control({ direction, noPlan: free, fillExample: example, reviewRepeat: true })
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
+  alternateClicks(page)
   if (example === 'long-choice') await page.route('**/next?*', async route => {
     const response = await route.fetch(), body = await response.json()
     for (const option of body.data.question.options) option.text = direction === 'EnglishToChinese'
@@ -78,7 +80,7 @@ async function open(width, height, free, example, direction = 'FillLetters') {
   })
   await page.goto(base)
   await page.getByRole('button', { name: '日常', exact: true }).click()
-  await page.getByRole('button', { name: '开始学习', exact: true }).click()
+  await page.getByRole('button', { name: /^(开始|继续)(学习|复习)$/ }).click()
   if (direction === 'FillLetters') {
     await page.locator('.letter-group').first().waitFor()
     await page.waitForFunction(count => {
@@ -131,7 +133,7 @@ async function screenshot(page, name, options = {}) {
       assert.equal(await page.getByRole('button', { name: '播放英音' }).count(), 0)
       await choiceLayout(page, true)
       await page.keyboard.press('1')
-      await page.getByRole('button', { name: '下一题', exact: true }).waitFor()
+      await page.getByRole('button', { name: /^(下一题|查看小结)$/ }).waitFor()
       assert.match(await page.locator('.options button.correct').innerText(), /happily/)
       assert.match(await page.locator('.study .link-tag').innerText(), /adverb\s*副词/)
       assert.match(await page.locator('.study .link-slot').innerText(), /快乐地\s*happily/)
@@ -149,13 +151,13 @@ async function screenshot(page, name, options = {}) {
         for (const action of ['fourth', 'correct', 'unknown']) {
           if (action === 'unknown') await page.getByRole('button', { name: '不认识', exact: true }).click()
           else await page.locator('.options button').nth(action === 'fourth' ? 3 : 0).click()
-          await page.getByRole('button', { name: '下一题', exact: true }).waitFor()
+          await page.getByRole('button', { name: /^(下一题|查看小结)$/ }).waitFor()
           if (action === 'fourth') assert.equal(await page.locator('.options button').last().evaluate(option =>
             option.getBoundingClientRect().bottom <= document.querySelector('.study-main').getBoundingClientRect().bottom - 4), true, 'scored fourth option retains space below its border')
           await choiceLayout(page, fits)
           if (action !== 'unknown') {
             if (!free) await control({ reviewRepeat: true })
-            await page.getByRole('button', { name: '下一题', exact: true }).click()
+            await page.getByRole('button', { name: /^(下一题|查看小结)$/ }).click()
             await page.getByRole('button', { name: '不认识', exact: true }).waitFor()
           }
         }
@@ -169,7 +171,7 @@ async function screenshot(page, name, options = {}) {
         const page = await open(width, height, free, example)
         await layout(page); assert.equal(await rows(page), count, `${example}: one word per row`)
         await page.getByRole('button', { name: '不认识', exact: true }).click()
-        await page.getByRole('button', { name: '下一题', exact: true }).waitFor()
+        await page.getByRole('button', { name: /^(下一题|查看小结)$/ }).waitFor()
         await layout(page)
         await page.close(); flows++
       }
@@ -184,7 +186,7 @@ async function screenshot(page, name, options = {}) {
       const clipboardData = new DataTransfer(); clipboardData.setData('text/plain', 'OoOwRo')
       element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }))
     })
-    await inputs.last().press('Enter'); await page.getByRole('button', { name: '下一题', exact: true }).waitFor()
+    await inputs.last().press('Enter'); await page.getByRole('button', { name: /^(下一题|查看小结)$/ }).waitFor()
     assert.equal(await page.locator('.letter-input.correct').count(), 6)
     assert.equal(await page.locator('.correct-word strong').innerText(), 'look forward to')
     await layout(page); assert.equal(await rows(page), 3)
@@ -201,7 +203,7 @@ async function screenshot(page, name, options = {}) {
       assert.deepEqual(await blanks.evaluateAll(inputs => inputs.map(input => input.value)), Array.from(typed))
       await layout(word)
       await word.getByRole('button', { name: '提交', exact: true }).click()
-      await word.getByRole('button', { name: '下一题', exact: true }).waitFor()
+      await word.getByRole('button', { name: /^(下一题|查看小结)$/ }).waitFor()
       assert.equal(await word.locator('.letter-input.wrong').count(), wrongCount)
       assert.equal(await word.locator('.letter-input.correct').count(), 5 - wrongCount)
       // An exact spelling is already on the tiles; only a wrong answer repeats the word.
@@ -274,7 +276,7 @@ async function screenshot(page, name, options = {}) {
       await keyboard.evaluate(() => window.__setVisualViewport({ height: 320, offsetTop: 120 }))
       await keyboard.waitForFunction(() => document.querySelector('.study').clientHeight === 320)
       await keyboard.getByRole('button', { name: '不认识', exact: true }).click()
-      await keyboard.getByRole('button', { name: '下一题', exact: true }).waitFor()
+      await keyboard.getByRole('button', { name: /^(下一题|查看小结)$/ }).waitFor()
       await settleLayout(keyboard); await layout(keyboard)
       assert.equal(await keyboard.getByLabel('播放英音').isVisible(), true, 'compact result retains unlocked audio')
       assert.equal(await keyboard.locator('.correct-word strong').isVisible(), true, 'compact result retains complete correct answer')

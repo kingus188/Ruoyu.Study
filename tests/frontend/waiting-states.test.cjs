@@ -30,7 +30,7 @@ test('the class board waits in the outline of its summary and roster', () => {
 
 test('the task card waits with its own title, and only while there is nothing to show', () => {
   const card = template(student + 'VocabularyLearning.vue')
-  assert.match(card, /v-if="loading && !today && !noPlan" class="card progress is-waiting" aria-hidden="true"/)
+  assert.match(card, /v-if="!today && !noPlan" class="card progress" :class="\{ 'is-waiting': busy \}" :aria-hidden="busy \|\| undefined"/)
   assert.match(card, /'is-spoken': !today && !noPlan \}" role="status">正在读取…/)
 })
 

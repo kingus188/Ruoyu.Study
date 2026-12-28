@@ -236,7 +236,7 @@ async function main() {
     })
     await page.goto(base)
     await page.getByRole('button', { name: '日常', exact: true }).click()
-    await page.getByText('还没有背单词计划。可以先复习到期词，也可以在「学习计划」设置词书。', { exact: true }).waitFor()
+    await page.getByText('还没有背单词计划，也暂无到期复习。设置词书后，每天会安排新词和复习。', { exact: true }).waitFor()
     await page.getByRole('tab', { name: '学习计划', exact: true }).click()
     await page.getByText('选择词书和单元，开始日常背单词。', { exact: true }).waitFor()
     await page.getByRole('button', { name: '选择词书', exact: true }).click()
