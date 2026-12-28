@@ -10,7 +10,7 @@
       </template>
     </RecordPhotoGallery>
     <dialog ref="lightbox" class="part-dialog" aria-label="错题裁图大图" @close="leaveViewer">
-      <ImagePreview inline gallery-gestures :visible="viewing" :initial-index="active" :image-urls="fullscreenUrls" :thumbnail-urls="previews"
+      <ImagePreview inline :visible="viewing" :initial-index="active" :image-urls="fullscreenUrls" :thumbnail-urls="previews"
         :load-image="(i, again) => loadCrop(view.question.id, i, 'fullscreenUrl', again)" :original-urls="originalUrls" :load-original="i => loadCrop(view.question.id, i, 'originalUrl')"
         @update:index="active = $event" @update:visible="lightbox?.close()" />
     </dialog>

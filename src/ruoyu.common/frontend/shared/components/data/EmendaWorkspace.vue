@@ -464,6 +464,10 @@ button:disabled { opacity: .54; cursor: not-allowed; }
 .recognition-summary h3 b { font-size: 1.25rem; font-weight: 600; }
 .task-hint { grid-area: 1 / 2; color: #254c3c; background: #f3f5eb; }
 .summary-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; font-size: .8125rem; color: #e5eee4; }
+:root[data-skin="rizhi"] .recognition-summary { color: var(--color-on-brand); background-color: color-mix(in srgb, var(--color-brand-deep) 82%, black); }
+:root[data-skin="mingchuang"] .recognition-summary { color: var(--color-on-brand); background: var(--mingchuang-gradient); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .task-hint { color: var(--color-brand-deep); background: var(--tint-brand); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .summary-counts { color: color-mix(in srgb, var(--color-on-brand) 90%, transparent); }
 .question-analysis { min-width: 0; }
 .analysis-details :deep(.answers > div) { padding: 6px 10px; }
 .task-editor, .question-editor { margin: 8px 0 12px; }

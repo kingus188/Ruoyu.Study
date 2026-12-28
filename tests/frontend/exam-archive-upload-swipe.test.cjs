@@ -196,6 +196,10 @@ test('a horizontal touch swipe on the viewer turns one page and stops at either 
     swipe(100); assert.equal(p.ui.index.value + 1, 1)
     swipe(100); assert.equal(p.ui.index.value + 1, 1, 'the first page stays')
 
+    p.ui.turn(-1); assert.equal(p.ui.index.value + 1, 1, 'and so it does for the button')
+    p.ui.turn(1); p.ui.turn(1); p.ui.turn(1); assert.equal(p.ui.index.value + 1, 3, 'which stops at the last page too')
+    p.ui.turn(-1); p.ui.turn(-1)
+
     p.ui.swipeStart({ ...at(200, 300), pointerType: 'mouse' }); p.ui.swipeEnd({ ...at(100, 300), pointerType: 'mouse' })
     assert.equal(p.ui.index.value + 1, 1, 'a mouse drag keeps its own behaviour')
   } finally { p.dispose() }

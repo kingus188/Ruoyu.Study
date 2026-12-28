@@ -88,13 +88,13 @@
 
         <div v-if="imageCount > 1" class="preview-nav"
           :class="{ 'is-zoomed': scale > 1, 'is-gesturing': isGesturing && !isPaging }">
-          <button type="button" class="nav-btn" aria-label="上一张" @click.stop="prevImage">
+          <button type="button" class="nav-btn" aria-label="上一张" :aria-disabled="currentIndex === 0 || undefined" @click.stop="prevImage">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="15 18 9 12 15 6"/>
             </svg>
           </button>
           <span class="nav-counter" aria-live="polite">{{ currentIndex + 1 }} / {{ imageCount }}</span>
-          <button type="button" class="nav-btn" aria-label="下一张" @click.stop="nextImage">
+          <button type="button" class="nav-btn" aria-label="下一张" :aria-disabled="currentIndex >= imageCount - 1 || undefined" @click.stop="nextImage">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 18 15 12 9 6"/>
             </svg>
@@ -122,8 +122,6 @@ import { retryFailedImages } from '@shared/utils/imageState'
 
 const props = withDefaults(defineProps<{
   inline?: boolean
-  /** The zoom-out button and the wheel stop at the fitted size instead of half of it. A pinch always comes back to it. */
-  galleryGestures?: boolean
   visible?: boolean
   imageUrls?: string[]
   thumbnailUrls?: string[]
@@ -221,7 +219,8 @@ function settleSlides() {
   for (const [key, element] of stages) if (key !== currentKey.value) element.style.transform = ''
 }
 
-const minScale = computed(() => props.galleryGestures ? 1 : 0.5)
+/** The fitted size: anything smaller only adds dark around the picture. */
+const minScale = 1
 /** A long, narrow picture fits as a thin strip; it can still be read at the full width of the view, or 800px of it. */
 const fillScale = ref(1)
 const maxScale = computed(() => Math.max(5, Math.ceil(fillScale.value) * 2))
@@ -464,7 +463,7 @@ const handleContainerClick = (e: MouseEvent) => {
 
 const clampScale = (value: number) => {
   measurePan()
-  return Math.min(maxScale.value, Math.max(minScale.value, value))
+  return Math.min(maxScale.value, Math.max(minScale, value))
 }
 
 const measurePan = () => {
@@ -843,16 +842,16 @@ const nextImage = () => track.turn(1)
   outline-offset: -4px;
 }
 
-.toolbar-btn[aria-disabled] { color: #858686; cursor: default; }
+.toolbar-btn[aria-disabled], .nav-btn[aria-disabled] { color: #858686; cursor: default; }
 .original-action[aria-disabled] { color: #ccc; cursor: wait; }
 
 @media (hover: hover) {
-  .image-preview-overlay button:hover:enabled {
+  .image-preview-overlay button:hover:enabled:not([aria-disabled]) {
     background: #414242;
   }
 }
 
-.image-preview-overlay button:active:enabled { background: #505151; }
+.image-preview-overlay button:active:enabled:not([aria-disabled]) { background: #505151; }
 
 .zoom-level,
 .nav-counter {

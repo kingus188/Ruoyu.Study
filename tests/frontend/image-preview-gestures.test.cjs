@@ -186,12 +186,17 @@ test('a page turn keeps both pictures side by side until the row has arrived, wh
     await p.settle()
     p.ui.nextImage(); await p.settle()
     assert.deepEqual(lying(), ['1:1', '2:2'])
+    const dimmed = () => p.view().classed('nav-btn').filter(button => button.props['aria-disabled']).map(button => button.props['aria-label'])
+    assert.deepEqual(dimmed(), ['下一张'])
     p.ui.nextImage()
-    assert.equal(p.ui.currentIndex.value, 0, 'the button goes on from the last picture to the first')
-    assert.deepEqual(lying(), ['1:1', '2:2', '3:0', '4:1'], 'which comes in from the same side as every other next one')
+    assert.equal(p.ui.currentIndex.value, 2, 'the button stops at the last picture, as a swipe does')
+    assert.deepEqual(lying(), ['1:1', '2:2'], 'and nothing moves')
+    p.ui.prevImage()
+    assert.deepEqual(dimmed(), [])
     p.ui.prevImage(); p.ui.prevImage()
-    assert.equal(p.ui.currentIndex.value, 1)
-    assert.deepEqual(p.view().slides().filter(slide => slide.current).map(slide => slide.index), [1])
+    assert.equal(p.ui.currentIndex.value, 0)
+    assert.deepEqual(dimmed(), ['上一张'])
+    assert.deepEqual(p.view().slides().filter(slide => slide.current).map(slide => slide.index), [0])
   } finally { h.stop() }
 })
 
@@ -260,10 +265,10 @@ test('pinch zooms around the fingers and the remaining finger keeps panning afte
   } finally { h.stop() }
 })
 
-test('mistake previews stop at the fitted size for buttons and wheel, and every pinch comes back to it', async () => {
+test('buttons and wheel stop at the fitted size, and every pinch comes back to it', async () => {
   const h = harness()
   try {
-    const p = await open(h, { galleryGestures: true })
+    const p = await open(h)
     p.ui.zoomIn()
     p.ui.zoomOut()
     p.ui.zoomOut()
@@ -415,7 +420,7 @@ test('a touch swipe selects one adjacent image on release and stops at either en
 test('a mouse drag pans a zoomed mistake before an edge swipe selects the next image', async () => {
   const h = harness()
   try {
-    const p = await open(h, { galleryGestures: true })
+    const p = await open(h)
     for (let i = 0; i < 4; i++) p.ui.zoomIn()
     const down = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 300, clientY: 400 }
     const drag = dx => {
@@ -442,7 +447,7 @@ test('a mouse drag pans a zoomed mistake before an edge swipe selects the next i
 test('a wide image can pan clear of the side controls before a swipe changes the page', async () => {
   const h = harness()
   try {
-    const p = await open(h, { galleryGestures: true })
+    const p = await open(h)
     p.ui.panAreaRef.value = { clientWidth: 240, clientHeight: 700 }
     p.stage.offsetWidth = 240
     for (let i = 0; i < 4; i++) p.ui.zoomIn()
@@ -568,7 +573,7 @@ test('a phone that is turned keeps the zoomed part in the middle', async () => {
 test('pinching, panning, swiping and long presses never close the preview', async () => {
   const h = harness()
   try {
-    const p = await openWithPicture(h, { galleryGestures: true })
+    const p = await openWithPicture(h)
     // Pinch whose fingers end up over the dark area; browsers may still deliver a click.
     p.ui.handleTouchStart(touches([200, 400], [210, 410]))
     p.ui.handleTouchEnd(touches([210, 410]))

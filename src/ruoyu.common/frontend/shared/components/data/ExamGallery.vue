@@ -31,7 +31,7 @@
       <h4>本页批注</h4>
       <p v-for="note in notes" :key="note.id">{{ annotationPlainText(note.text) }}</p>
     </section>
-    <ImagePreview v-model:visible="zoom" v-model:index="index" gallery-gestures :initial-index="index"
+    <ImagePreview v-model:visible="zoom" v-model:index="index" :initial-index="index"
       :image-urls="pages" :thumbnail-urls="thumbs" :original-urls="originals" :load-image="loadPage" :load-original="loadOriginal"
       :return-to="() => gallery?.resume()">
       <template #overlay="{ index: i, scale }">

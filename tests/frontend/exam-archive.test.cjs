@@ -66,7 +66,7 @@ test('the exam uploader and viewer use the existing worksheet and record control
   assert.doesNotMatch(template, /optional-fields/)
   const gallery = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/components/data/ExamGallery.vue'), 'utf8')
   assert.match(gallery, /<RecordPhotoGallery ref="gallery" v-model:index="index" paper lazy-thumbnails/)
-  assert.match(gallery, /<ImagePreview v-model:visible="zoom" v-model:index="index" gallery-gestures/)
+  assert.match(gallery, /<ImagePreview v-model:visible="zoom" v-model:index="index" /)
   assert.match(gallery, /:load-original="loadOriginal"/)
 })
 
