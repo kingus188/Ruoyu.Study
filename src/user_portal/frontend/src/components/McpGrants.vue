@@ -71,10 +71,10 @@
             <legend class="sr-only">允许查看的内容</legend>
             <header>
               <span class="step-no" aria-hidden="true">03</span><h2 aria-hidden="true">允许查看的内容</h2>
-              <button type="button" class="text-btn" @click="toggleReads">{{ allTools ? '只留统计' : '全部允许' }}</button>
+              <button v-if="mistakes.length" type="button" class="text-btn" @click="toggleReads">{{ allTools ? '只留统计' : '允许全部错题' }}</button>
             </header>
-            <div class="scopes">
-              <label v-for="tool in TOOLS" :key="tool" class="scope" :class="{ on: tools.includes(tool) }">
+            <div v-if="mistakes.length" class="scopes">
+              <label v-for="tool in mistakes" :key="tool" class="scope" :class="{ on: tools.includes(tool) }">
                 <svg class="scope-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="SCOPES[tool].icon"/></svg>
                 <span><b>{{ SCOPES[tool].label }}</b><small :id="`${ids.scope}-${tool}`">{{ SCOPES[tool].detail }}</small></span>
                 <input v-model="tools" type="checkbox" :value="tool" :aria-label="SCOPES[tool].label" :aria-describedby="`${ids.scope}-${tool}`" />
@@ -84,6 +84,21 @@
               <span>助手要先看到错题列表，才能打开具体的题目。</span>
               <button type="button" class="text-btn" @click="tools.push('list_mistakes')">一并允许列表</button>
             </p>
+            <details v-for="group in groups" :key="group.name" class="query-group">
+              <summary>{{ group.name }} · 已选 {{ group.selected }} / {{ group.items.length }}</summary>
+              <div class="scopes">
+                <label class="scope">
+                  <b>允许全部{{ group.name }}查询</b>
+                  <input type="checkbox" :checked="group.selected === group.items.length"
+                    :indeterminate="group.selected > 0 && group.selected < group.items.length"
+                    @change="toggleGroup(group.items, ($event.target as HTMLInputElement).checked)" />
+                </label>
+                <label v-for="item in group.items" :key="item.name" class="scope" :class="{ on: tools.includes(item.name) }">
+                  <span>{{ item.label }}</span>
+                  <input v-model="tools" type="checkbox" :value="item.name" />
+                </label>
+              </div>
+            </details>
           </fieldset>
 
           <fieldset v-if="examOperations.length" class="step" :disabled="!!replacing || !chosen">
@@ -98,7 +113,7 @@
               </label>
             </div>
           </fieldset>
-          <footer class="submit" :class="{ sticky: dedicated && !missing }">
+          <footer class="submit" :class="{ sticky: dedicated && !missing && tools.length <= 5 }">
             <p v-if="submitError" class="submit-note bad" role="alert">{{ submitError }}</p>
             <p v-else class="submit-note">
               <b>{{ missing || summary }}</b>
@@ -130,7 +145,7 @@
           </li>
         </TransitionGroup>
         <p v-else-if="phase === 'loading'" class="empty">正在加载…</p>
-        <p v-else class="empty">还没有助手能查看错题本。授权后会列在这里。</p>
+        <p v-else class="empty">还没有已授权的助手。</p>
       </aside>
     </div>
 
@@ -216,10 +231,30 @@ watch([code, student, tools], () => { codeError.value = ''; submitError.value = 
 
 const chosen = computed(() => students.value.find(s => s.id === student.value))
 const codeReady = computed(() => code.value.length === PAIRING_CODE_LENGTH)
-const allTools = computed(() => TOOLS.every(t => tools.value.includes(t)))
+interface QueryOption { name: string; label: string; group: string; available: boolean }
+const catalog = ref<QueryOption[]>()
+const mistakes = computed(() => TOOLS.filter(t => !catalog.value || catalog.value.some(q => q.available && q.name === t)))
+const groups = computed(() => {
+  const result = new Map<string, QueryOption[]>()
+  for (const item of catalog.value ?? []) {
+    if (!item.available || Object.prototype.hasOwnProperty.call(SCOPES, item.name)) continue
+    const items = result.get(item.group) ?? []
+    items.push(item)
+    result.set(item.group, items)
+  }
+  return Array.from(result, ([name, items]) => ({
+    name, items, selected: items.filter(item => tools.value.includes(item.name)).length,
+  }))
+})
+function toggleGroup(items: QueryOption[], checked: boolean) {
+  const names = items.map(item => item.name)
+  const others = tools.value.filter(t => !names.includes(t))
+  tools.value = checked ? [...others, ...names] : others
+}
+const allTools = computed(() => mistakes.value.every(t => tools.value.includes(t)))
 function toggleReads() {
-  const exams = tools.value.filter(t => t.startsWith('emenda_'))
-  tools.value = [...(allTools.value ? ['mistake_summary'] : TOOLS), ...exams]
+  const others = tools.value.filter(t => !Object.prototype.hasOwnProperty.call(SCOPES, t))
+  tools.value = [...(allTools.value ? defaultReads() : mistakes.value), ...others]
 }
 watch(student, () => {
   if (!replacing.value) tools.value = tools.value.filter(t => !t.startsWith('emenda_'))
@@ -243,14 +278,16 @@ function describe(list: Tool[]) {
   const reads = TOOLS.every(t => list.includes(t)) ? ['全部错题内容（含原图）']
     : TOOLS.filter(t => list.includes(t)).map(t => SCOPES[t].label)
   const exam = list.filter(t => t.startsWith('emenda_')).map(t => examOperations.value.find(op => op.name === t)?.label ?? t)
-  return [...reads, ...exam].join('、')
+  const queries = list.filter(t => !Object.prototype.hasOwnProperty.call(SCOPES, t) && !t.startsWith('emenda_'))
+    .map(t => catalog.value?.find(item => item.name === t)?.label ?? t)
+  return [...reads, ...queries, ...exam].join('、')
 }
 const summary = computed(() => tools.value.some(t => t.startsWith('emenda_'))
   ? `为${chosen.value?.name ?? ''}授权：${describe(tools.value)}`
   : `助手将能查看${chosen.value?.name ?? ''}的${describe(tools.value)}`)
 
 function open(event: Event) {
-  if (event.target instanceof HTMLDetailsElement && event.target.open && !busy.value) void refresh()
+  if (event.target === event.currentTarget && event.target instanceof HTMLDetailsElement && event.target.open && !busy.value) void refresh()
 }
 onMounted(() => { if (props.dedicated) void refresh() })
 
@@ -260,10 +297,13 @@ async function refresh() {
   try {
     const response = await props.fetcher('/api/mcp/grants')
     if (!response.ok) throw new Error()
-    const data: { enabled: boolean; grants: Grant[]; examOperations?: ExamOption[] } = await response.json()
+    const data: { enabled: boolean; grants: Grant[]; tools?: QueryOption[]; examOperations?: ExamOption[] } = await response.json()
+    catalog.value = data.tools
     examOperations.value = data.examOperations ?? []
     if (!replacing.value) {
-      const allowed = tools.value.filter(t => !t.startsWith('emenda_') || examOperations.value.some(op => op.name === t))
+      const allowed = tools.value.filter(t => t.startsWith('emenda_')
+        ? examOperations.value.some(op => op.name === t)
+        : data.tools ? data.tools.some(item => item.available && item.name === t) : Object.prototype.hasOwnProperty.call(SCOPES, t))
       if (allowed.length !== tools.value.length) tools.value = allowed
     }
     if (data.enabled && !props.students) await loadLinkedStudents()
@@ -294,10 +334,14 @@ async function loadLinkedStudents() {
   }
 }
 
+function defaultReads() {
+  return mistakes.value.includes('mistake_summary') ? ['mistake_summary'] : []
+}
+
 function cancelReplacement() {
   replacing.value = null
   code.value = ''
-  tools.value = ['mistake_summary']
+  tools.value = defaultReads()
   submitError.value = codeError.value = ''
 }
 
@@ -359,7 +403,7 @@ async function revoke(id: string) {
     if (!response.ok && response.status !== 404) throw new Error()
     done = true
   } catch {
-    notice.value = { text: '撤销失败，这个助手仍能查看错题。请重试。', bad: true }
+    notice.value = { text: '撤销失败，这个助手仍有原来的权限。请重试。', bad: true }
   } finally {
     busy.value = false
     revoking.value = null
@@ -378,6 +422,9 @@ async function revoke(id: string) {
 </script>
 
 <style scoped>
+.query-group { margin-top: 12px; }
+.query-group summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+.query-group .scope { display: flex; justify-content: space-between; gap: 12px; }
 .effect { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
 .effect.write { color: var(--color-accent-red); font-weight: 650; }
 .grants { container: grants / inline-size; font-size: 14px; line-height: 1.6; }

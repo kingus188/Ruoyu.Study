@@ -15,6 +15,7 @@ using Moq;
 using Moq.Protected;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using WebApi.Mcp;
+using WebApi.Services;
 using Xunit;
 
 namespace WebApi.Tests;
@@ -297,6 +298,184 @@ public sealed partial class McpGatewayTests
         Assert.Equal(4, upstream.Delegations.Count);
         Assert.Equal(HttpStatusCode.NoContent, (await human.DeleteAsync($"/api/mcp/grants/{grant}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task LearnerQueriesUseOnlyApprovedToolsAndTheSelectedStudentAsync(bool enableProviders, bool discovery)
+    {
+        using var directory = new TempDirectory();
+        var student = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        using var fixture = new CustomWebApplicationFactory
+        {
+            AllowedStudents = [new() { Id = student.ToString(), Name = "A" }, new() { Id = other.ToString(), Name = "B" }]
+        };
+        using var signing = new EmendaBoundaryTests.SigningConfiguration();
+        var exams = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
+        var exam = Guid.NewGuid();
+        exams.Setup(x => x.CollectionAsync(student, HttpMethod.Get, $"exams/{exam}/pages/1", null, true,
+            It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaCollectionResponse([1, 2, 3], "image/jpeg"));
+        exams.Setup(x => x.ListJobsAsync(student.ToString(), 1, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        using var downstream = QueryProvider(student, other, exam);
+        using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(new McpGrants(TimeProvider.System, directory.Path));
+            services.AddSingleton(enableProviders ? signing.Options : new EmendaServiceOptions());
+            services.AddSingleton(new AiTutorOptions(enableProviders ? "https://tutor.test" : null));
+            services.AddSingleton(exams.Object);
+            foreach (var name in new[] { "StudentVocabulary", "Repractice", "AnalysisArchive", "StudentListeningCalendar", "AiTutor", TutoringRoute.Client })
+                services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => downstream);
+        }));
+        var config = factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        config["Mcp:ProviderDiscovery"] = discovery.ToString();
+        config["Mcp:Skills"] = discovery.ToString();
+        config["MistakeService:ApiKey"] = "fixture-key";
+        config["AnalysisArchive:PortalKey"] = enableProviders ? new string('a', 32) : null;
+        config["Repractice:PortalKey"] = enableProviders ? new string('b', 32) : null;
+        using var human = factory.CreateClient();
+        using var agent = factory.CreateClient();
+        Login(human, "owner");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+        await using var client = await PairForQueriesAsync(human, agent, student, other, enableProviders, ct);
+
+        async Task<ContentBlock> ReadAsync(string name, Dictionary<string, object?>? args = null)
+        {
+            var result = await client.CallToolAsync(name, args, cancellationToken: ct);
+            Assert.False(result.IsError == true, name + " " + result.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text);
+            return Assert.Single(result.Content);
+        }
+        var profile = Assert.IsType<TextContentBlock>(await ReadAsync("get_student_profile"));
+        Assert.Equal("A", JsonSerializer.Deserialize<JsonElement>(profile.Text).GetProperty("name").GetString());
+        Assert.True((await client.CallToolAsync("list_homework",
+            new Dictionary<string, object?> { ["StudentId"] = other }, cancellationToken: ct)).IsError);
+        Assert.True((await client.CallToolAsync("list_homework",
+            new Dictionary<string, object?> { ["page"] = 0 }, cancellationToken: ct)).IsError);
+        Assert.Empty(fixture.HomeworkHandler.Requests);
+        await ReadAsync("list_homework", new() { ["from"] = "2025-01-01", ["to"] = "2025-01-03", ["page"] = 2 });
+        var request = Assert.Single(fixture.HomeworkHandler.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri!.Query);
+        Assert.Equal(student.ToString(), Assert.Single(query["studentId"]));
+        Assert.Equal("2", Assert.Single(query["page"]));
+        Assert.StartsWith("2025-01-04T00:00:00", Assert.Single(query["createdBefore"]));
+        if (!enableProviders)
+        {
+            Assert.True((await client.CallToolAsync("get_vocabulary_plan", cancellationToken: ct)).IsError);
+            Assert.Empty(downstream.Requests);
+            return;
+        }
+
+        await ReadAsync("get_vocabulary_plan");
+        Assert.Equal($"/api/vocabulary/students/{student}/plan", downstream.Requests.Last().RequestUri!.AbsolutePath);
+        await ReadAsync("get_notebook_summary");
+        Assert.Equal($"/api/vocabulary/students/{student}/notebook/summary", downstream.Requests.Last().RequestUri!.AbsolutePath);
+        await ReadAsync("check_notebook_membership", new()
+        {
+            ["keys"] = new[] { new { wordKey = "book", meaningKey = "noun" } }
+        });
+        Assert.Equal(HttpMethod.Post, downstream.Requests.Last().Method);
+        Assert.Equal($"/api/vocabulary/students/{student}/notebook/membership", downstream.Requests.Last().RequestUri!.AbsolutePath);
+        Assert.True((await client.CallToolAsync("get_vocabulary_plan_stats",
+            new Dictionary<string, object?> { ["planIds"] = new[] { exam } }, cancellationToken: ct)).IsError);
+        Assert.Equal("/api/vocabulary/plans/batch-get", downstream.Requests.Last().RequestUri!.AbsolutePath);
+        await ReadAsync("get_listening_calendar", new() { ["month"] = "2026-01" });
+        await ReadAsync("list_tutor_conversations");
+        Assert.Equal($"/api/students/{student}/tutoring/conversations", downstream.Requests.Last().RequestUri!.AbsolutePath);
+        await ReadAsync("list_analysis_reports");
+        await ReadAsync("list_practice_tasks");
+        var forwarded = await downstream.Requests.Last().Content!.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal(student, forwarded.GetProperty("studentId").GetGuid());
+        Assert.False(forwarded.GetProperty("teacher").GetBoolean());
+        var preview = await client.CallToolAsync("get_practice_preview_page",
+            new Dictionary<string, object?> { ["id"] = exam, ["page"] = 1 }, cancellationToken: ct);
+        Assert.Collection(preview.Content,
+            text => Assert.DoesNotContain("base64", Assert.IsType<TextContentBlock>(text).Text),
+            image => Assert.IsType<ImageContentBlock>(image));
+        await ReadAsync("list_extractions");
+        Assert.IsType<ImageContentBlock>(await ReadAsync("get_exam_page", new() { ["id"] = exam, ["position"] = 1 }));
+        fixture.HomeworkHandler.Responder = _ => new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("%PDF-1.7", System.Text.Encoding.UTF8, "application/pdf") };
+        var pdf = Assert.IsType<EmbeddedResourceBlock>(await ReadAsync("get_homework_worksheet", new() { ["id"] = exam }));
+        Assert.Equal("application/pdf", pdf.Resource.MimeType);
+        fixture.HomeworkHandler.Responder = _ => new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = JsonContent.Create(new { success = true, data = new { studentId = other } }) };
+        Assert.True((await client.CallToolAsync("get_homework",
+            new Dictionary<string, object?> { ["id"] = exam }, cancellationToken: ct)).IsError);
+        fixture.HomeworkHandler.Responder = _ => new HttpResponseMessage(HttpStatusCode.Forbidden)
+            { Content = new StringContent("private service diagnostic") };
+        var denied = await client.CallToolAsync("get_homework", new Dictionary<string, object?> { ["id"] = exam }, cancellationToken: ct);
+        Assert.True(denied.IsError);
+        Assert.DoesNotContain("private", Assert.IsType<TextContentBlock>(Assert.Single(denied.Content)).Text);
+        config["AnalysisArchive:PortalKey"] = null;
+        Assert.DoesNotContain(await client.ListToolsAsync(cancellationToken: ct), t => t.Name == "list_analysis_reports");
+        Assert.True((await client.CallToolAsync("list_analysis_reports", cancellationToken: ct)).IsError);
+    }
+
+    private static FakeHomeworkHandler QueryProvider(Guid student, Guid other, Guid exam) => new()
+    {
+        Responder = request => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create<object>(request.RequestUri!.AbsolutePath switch
+            {
+                var path when path == $"/api/students/{student}/tutoring/conversations" => Array.Empty<object>(),
+                "/internal/repractice/tasks" => Array.Empty<object>(),
+                "/internal/repractice/preview-page" => new { image = "data:image/png;base64,AQID" },
+                "/api/vocabulary/plans/batch-get" => new { success = true, data = new
+                {
+                    plans = new[] { new { id = exam, studentId = other } }
+                } },
+                "/api/textbook-audio/listening-calendar" => new { success = true, data = new
+                {
+                    studentId = student, today = "2026-01-02", trackingFrom = "2026-01-01",
+                    month = "2026-01", days = Array.Empty<object>()
+                } },
+                var path when path.EndsWith("/analysis-reports") => new { studentId = student, items = Array.Empty<object>() },
+                _ => new { success = true, data = new { total = 7 } }
+            })
+        }
+    };
+
+    private static async Task<McpClient> PairForQueriesAsync(HttpClient human, HttpClient agent, Guid student,
+        Guid other, bool enableProviders, CancellationToken ct)
+    {
+        var catalog = await human.GetFromJsonAsync<JsonElement>("/api/mcp/grants", ct);
+        var available = catalog.GetProperty("tools").EnumerateArray().Where(t => t.GetProperty("available").GetBoolean())
+            .Select(t => t.GetProperty("name").GetString()!).ToArray();
+        Assert.Equal(enableProviders, available.Contains("mistake_summary"));
+        Assert.Equal(enableProviders, available.Contains("list_analysis_reports"));
+        Assert.Contains("list_homework", available);
+        using var start = await agent.PostAsync("/api/mcp/device", null, ct);
+        var pair = await start.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var code = pair.GetProperty("code").GetString();
+        Task<HttpResponseMessage> ApproveAsync(string[] tools) =>
+            human.PostAsJsonAsync("/api/mcp/approve", new { code, studentId = student, tools }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ApproveAsync(["submit_homework"])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ApproveAsync(["list_homework", "list_homework"])).StatusCode);
+        if (!enableProviders)
+            Assert.Equal(HttpStatusCode.BadRequest, (await ApproveAsync(["mistake_summary"])).StatusCode);
+        string[] selected = enableProviders ? available : ["list_homework", "get_student_profile"];
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(selected)).StatusCode);
+        using var issued = await agent.PostAsJsonAsync("/api/mcp/token", new { code, device = pair.GetProperty("device") }, ct);
+        var token = (await issued.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("token").GetString();
+        agent.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var options = new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(agent.BaseAddress!, "/mcp?studentId=" + other), TransportMode = HttpTransportMode.StreamableHttp
+        };
+        var client = await McpClient.CreateAsync(new HttpClientTransport(options, agent), cancellationToken: ct);
+        var listed = await client.ListToolsAsync(cancellationToken: ct);
+        Assert.Equal(selected.Order(), listed.Select(t => t.Name).Order());
+        Assert.All(listed, tool =>
+        {
+            Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint);
+            Assert.False(tool.ProtocolTool.Annotations?.DestructiveHint);
+            Assert.DoesNotContain("studentId", tool.JsonSchema.ToString(), StringComparison.OrdinalIgnoreCase);
+        });
+        return client;
     }
 
     private sealed class FutureClock : TimeProvider

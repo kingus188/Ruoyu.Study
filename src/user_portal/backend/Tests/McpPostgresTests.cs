@@ -44,7 +44,7 @@ public sealed class McpPostgresTests
             await ExecuteAsync($"CREATE DATABASE {original}");
             var path = Path.Combine(directory.FullName, "grants.json");
             await File.WriteAllTextAsync(path, "{}", ct);
-            var grant = new McpGrants.Grant(Guid.NewGuid(), "owner", "student", "phone", ["mistake_summary"], "1234");
+            var grant = new McpGrants.Grant(Guid.NewGuid(), "owner", "student", "phone", ["mistake_summary", "list_homework"], "1234");
             var token = "rmcp_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
             var json = JsonSerializer.Serialize(new Dictionary<string, McpGrants.Grant> { [digest] = grant });

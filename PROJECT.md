@@ -18,7 +18,7 @@ Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive
 
 For manually graded papers, follow the [image reference checks](docs/release-and-deployment.md#manually-reviewed-exam-images) before importing results. Verify the review links through Emenda after the import.
 
-The User Portal hosts the [Ruoyu MCP server](src/user_portal/docs/Integration/Mcp.md) at `/mcp` on its existing listener. Its first provider is Emenda. The Portal owns the `portal_mcp` PostgreSQL schema for redeemed device grants. Configure `USER_MCP_DATABASE_CONNECTION_STRING` for migration and database-only recovery.
+The User Portal hosts the [Ruoyu MCP server](src/user_portal/docs/Integration/Mcp.md) at `/mcp` on its existing listener. It combines Emenda's confirmed mistake tools with individually approved learner queries across portal modules. The Portal owns the `portal_mcp` PostgreSQL schema for redeemed device grants. Configure `USER_MCP_DATABASE_CONNECTION_STRING` for migration and database-only recovery.
 
 ## 子项目清单
 

@@ -8,15 +8,15 @@ namespace WebApi.Mcp;
 
 [ApiController, Authorize, Route("api/mcp"), RequestSizeLimit(8192)]
 public sealed class McpController(McpGrants grants, StudentAuthorizationService students,
-    EmendaServiceOptions emenda, TimeProvider clock, IConfiguration config, IHttpClientFactory clients) : ControllerBase
+    EmendaServiceOptions emenda, McpToolCatalog catalog, TimeProvider clock, IConfiguration config, IHttpClientFactory clients) : ControllerBase
 {
     public sealed record Approval(string Code, string StudentId, string[] Tools, Guid? ReplaceGrantId = null);
     public sealed record Redemption(string Code, string Device);
-    private bool Enabled => emenda.Enabled && emenda.CanUpload && !string.IsNullOrWhiteSpace(config["MistakeService:ApiKey"]);
+    private bool Enabled => catalog.Enabled;
     private string Owner => StudentAuthorizationService.GetAccountId(User)!;
     private string? Phone => User.FindFirst("phone")?.Value ?? User.FindFirst("phone_number")?.Value;
     private Task<TeacherMembership?> ExamStaffAsync(CancellationToken ct) =>
-        Enabled && ExamOperations.Enabled(config) ?
+        Enabled && emenda.Enabled && emenda.CanUpload && ExamOperations.Enabled(config) ?
             TeacherMembership.ReadMcpAsync(clients, Owner, Phone, config["MistakeService:ApiKey"], ct) :
             Task.FromResult<TeacherMembership?>(null);
 
@@ -52,7 +52,7 @@ public sealed class McpController(McpGrants grants, StudentAuthorizationService 
         if (!Enabled) return StatusCode(503);
         if (string.IsNullOrWhiteSpace(request.StudentId) || request.Code.Length != 12
             || request.Tools.Length == 0 || request.Tools.Any(tool =>
-                !EmendaTools.Names.Contains(tool) && ExamOperations.Find(tool) == null)
+                !catalog.Available(tool) && ExamOperations.Find(tool) == null)
             || request.Tools.Distinct().Count() != request.Tools.Length) return BadRequest();
         if (!long.TryParse(User.FindFirst("exp")?.Value, out var exp) || exp <= clock.GetUtcNow().ToUnixTimeSeconds())
             return Unauthorized();
@@ -69,6 +69,7 @@ public sealed class McpController(McpGrants grants, StudentAuthorizationService 
     public async Task<IActionResult> ListAsync(CancellationToken ct) => Ok(new
     {
         enabled = Enabled,
+        tools = catalog.Permissions,
         examOperations = ExamOperations.For(await ExamStaffAsync(ct), Owner),
         grants = (await grants.ListAsync(Owner, ct)).Select(g => new { g.Id, g.StudentId, g.Tools, g.DeviceSuffix, g.Pending })
     });

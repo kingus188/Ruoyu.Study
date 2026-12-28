@@ -36,6 +36,8 @@ internal static class RuoyuMcp
     internal static void AddRuoyuMcp(this IServiceCollection services)
     {
         services.AddSingleton<McpGrants>();
+        services.AddSingleton<McpToolCatalog>();
+        services.AddScoped<PortalQuery>();
         services.AddSingleton<SkillDirectory>();
         services.AddSingleton(new SkillPackage.Policy("emenda", "emenda-mistake-summary", "1.0.0",
             "a6dc4e599447a9216c0606f62933b0b8648319f86499fa1716125c3083cb4c13", ["mistake_summary"]));
@@ -70,7 +72,7 @@ internal static class RuoyuMcp
         services.AddMcpServer(options => options.ServerInfo = new Implementation
             { Name = "ruoyu", Version = "1.0.0" })
             .WithHttpTransport(options => options.Stateless = true)
-            .WithTools<EmendaTools>()
+            .WithTools(McpToolCatalog.Types)
             .WithMessageFilters(filters => filters.AddIncomingFilter(next => (context, ct) =>
             {
                 if (context.JsonRpcMessage is JsonRpcRequest { Method: "initialize" or "tools/list" } request)
@@ -85,7 +87,9 @@ internal static class RuoyuMcp
                 filters.AddListToolsFilter(next => async (context, ct) =>
                 {
                     var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
-                    var grant = http?.Features.Get<McpGrants.Grant>();
+                    var access = Access(http);
+                    var catalog = http!.RequestServices.GetRequiredService<McpToolCatalog>();
+                    bool Allowed(Tool tool) => access.Grant.Tools.Contains(tool.Name) && catalog.Available(tool.Name);
                     var result = await next(context, ct);
                     if (Router(http) is { } router)
                     {
@@ -93,15 +97,31 @@ internal static class RuoyuMcp
                         if (Skills(http) is { } skills &&
                             (await skills.AvailableAsync(Access(http), visible.Tools, ct)).Length > 0)
                             foreach (var tool in SkillDirectory.Fallback) visible.Tools.Add(tool);
+                        foreach (var tool in result.Tools.Where(t => McpToolCatalog.IsPortalQuery(t.Name) && Allowed(t)))
+                            visible.Tools.Add(tool);
                         ProviderRouter.Observe(ProviderRouter.ClientPath.GatewayList);
                         return visible;
                     }
                     ProviderRouter.Observe(ProviderRouter.ClientPath.LegacyList);
-                    return new ListToolsResult { Tools = result.Tools.Where(t => grant?.Tools.Contains(t.Name) == true).ToList() };
+                    return new ListToolsResult { Tools = result.Tools.Where(Allowed).ToList() };
                 });
                 filters.AddCallToolFilter(next => async (context, ct) =>
                 {
                     var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
+                    if (context.Params is { } call && McpToolCatalog.IsPortalQuery(call.Name))
+                    {
+                        var access = Access(http);
+                        var catalog = http!.RequestServices.GetRequiredService<McpToolCatalog>();
+                        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        budget.CancelAfter(TimeSpan.FromSeconds(45));
+                        if (!access.Grant.Tools.Contains(call.Name) || !catalog.Available(call.Name) ||
+                            call.Meta?.ContainsKey("ruoyu.study/release") == true ||
+                            call.Arguments?.Keys.Any(key => key.Equals("studentId", StringComparison.OrdinalIgnoreCase)) == true ||
+                            !await access.StillGrantedAsync(budget.Token))
+                            return Denied();
+                        var result = await next(context, budget.Token);
+                        return await access.StillGrantedAsync(budget.Token) ? result : Denied();
+                    }
                     if (Router(http) is { } router && context.Params is { } request)
                     {
                         if (Skills(http) is { } skills)
@@ -119,6 +139,9 @@ internal static class RuoyuMcp
                 });
             });
     }
+
+    private static CallToolResult Denied() =>
+        new() { IsError = true, Content = [new TextContentBlock { Text = "Tool access denied." }] };
 
     private static ProviderRouter? Router(HttpContext? http) =>
         http?.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("Mcp:ProviderDiscovery") == true

@@ -27,7 +27,7 @@ Run `dotnet test UserPortal.sln -c Release --filter FullyQualifiedName~ProviderC
 
 ## Opt-in catalog routing
 
-Deploy a compatible private provider first. Set `Mcp__ProviderDiscovery=true` in the User Portal process and restart to route through the v1 catalog. The default is off for compatibility with older providers. Turning it off restores the four static readers. Do not change device grants during a rollback. No write permission is enabled by discovery.
+Deploy a compatible private provider first. Set `Mcp__ProviderDiscovery=true` in the User Portal process and restart to route through the v1 catalog. The default is off for compatibility with older providers. Turning it off restores the four static Emenda readers. Portal-local learner queries remain available in either mode. Their names are reserved against private provider collisions and they cannot be invoked with a pinned skill release. Do not change device grants during a rollback. No write permission is enabled by discovery.
 
 The router collects private pages under a ten-second deadline. The public read catalog fits in one page and rejects cursors. Only approved operation metadata is cached for two minutes per provider. A failed refresh hides that provider until a valid discovery succeeds. To remove a policy immediately, restart with the revised registration. There is no fallback to another provider or to the static readers while routing is enabled.
 
@@ -73,12 +73,35 @@ To exercise the exact Emenda release, set `RUOYU_TEST_SUMMARY_PACKAGE` to its ab
 3. Every five seconds POST a JSON object containing code and device to /api/mcp/token. Continue on 202. On 200 store the single-use redemption result's token securely as the MCP Bearer credential. Stop on any other response. Keep the endpoint on the original HTTPS origin. Never log credentials or message bodies.
 4. Initialize /mcp and list tools. The server enforces the same permissions on invocation. Unknown or revoked grants return 401. Browser Origin headers are rejected on the native client routes. MCP requests are limited to 64 KiB.
 
-| Emenda tool | Input | Result |
+## Learner queries
+
+Authenticated `GET /api/mcp/grants` returns `enabled`, `grants`, separate `examOperations` and a `tools` catalog. Each tool has a stable `name`, a Chinese `group` and `label`, and an `available` flag. The approval accepts a nonempty array of distinct available names. Each permission covers one tool for one learner. A group selection expands to individual names when the user approves. Existing devices keep their exact approved names. To change them, revoke the corresponding approval, then pair again.
+
+Use `tools/list` for the active input schemas. The portal checks the grant and module configuration on discovery and invocation. A mixed grant continues to work when one module becomes unavailable. With provider discovery off, if all approved tools are unavailable the transport returns 503. Tool arguments containing `studentId` are rejected. The portal binds the account and learner from the verified grant and builds a fresh request for each typed portal read. The same student-facing projections, ownership checks and downstream credentials apply. The MCP bearer stays at the portal.
+
+| Confirmed mistakes | Input | Result |
 | --- | --- | --- |
 | mistake_summary | none | Confirmed counts by subject and grade |
 | list_mistakes | page (default 1), optional subject and grade | One page of confirmed mistakes |
 | get_mistake | id (GUID) | Detail and image count |
 | get_mistake_image | id (GUID), index (default 0) | Original image content block |
+
+| Portal query group | Tools |
+| --- | --- |
+| Learner and uploads | `get_learning_clock`, `get_student_profile`, `list_open_subjects`, `get_study_options`, `list_uploads`, `get_upload`, `check_upload_images`, `get_upload_statuses` |
+| Homework | `list_homework`, `get_homework`, `get_homework_calendar`, `get_homework_worksheet` |
+| Mistake re-practice | `resolve_practice_task`, `get_practice_book`, `list_practice_tasks`, `get_practice_task`, `get_practice_history`, `get_practice_pdf`, `get_practice_photo`, `get_practice_recommendations`, `get_practice_preview_page` |
+| Exam and worksheet archive | `list_exams`, `get_exam`, `get_exam_page`, `get_exam_annotations`, `get_exam_page_annotation`, `get_exam_analysis`, `list_exam_mistakes`, `list_worksheets`, `get_worksheet`, `get_worksheet_page`, `get_worksheet_analysis`, `get_worksheet_page_policy`, `check_worksheet_pages` |
+| Extraction and review history | `list_extractions`, `get_extraction`, `get_extraction_source`, `get_extraction_crop`, `get_extraction_mistake`, `get_extraction_reviews`, `get_extraction_options` |
+| Learning reports | `list_analysis_reports`, `get_analysis_report`, `get_analysis_file` |
+| Vocabulary | `list_vocabulary_books`, `list_unit_practice_books`, `list_vocabulary_units`, `get_vocabulary_plan`, `get_vocabulary_today`, `get_vocabulary_reviews`, `get_vocabulary_audio`, `get_vocabulary_overview`, `list_error_prone_words`, `get_vocabulary_check_ins`, `get_vocabulary_plan_stats`, `get_unit_practice`, `get_book_screening`, `list_screening_candidates` |
+| Vocabulary notebook | `list_notebook_items`, `get_notebook_summary`, `query_notebook`, `check_notebook_membership`, `search_vocabulary`, `list_word_family_sources`, `list_word_family_candidates`, `list_notebook_imports`, `get_notebook_import` |
+| Textbook audio and listening | `list_textbooks`, `get_textbook_structure`, `list_textbook_audio`, `get_textbook_playback`, `get_listening_calendar`, `get_listening_day` |
+| AI Tutor | `list_tutor_models`, `list_tutor_conversations`, `get_tutor_conversation`, `get_tutor_execution`, `list_tutor_questions`, `get_tutor_asset`, `list_tutor_memories`, `get_tutor_mistake_source` |
+
+Use ISO calendar dates. Homework uses inclusive Beijing dates with a 14-day default and a 90-day maximum. Report detail and files require the revision number. Extraction history can include questions awaiting review. Select those permissions explicitly. Catalog and history reads return JSON text. Image reads return image blocks and PDFs use embedded resources. Inline tutor and preview images use a zero-based `image.contentIndex` pointing into the result content array. Resolve relative playback links against the trusted portal origin and respect their expiry.
+
+The catalog covers student-facing reads, including fixed read operations implemented with POST. Teacher management, administration, live event streams and mutations have separate authorization or execution semantics. [OpenAgent history and files](../../../ruoyu.common/docs/bff-shared/AgentQuestions.md) require an interactive access token for exchange. MCP grants retain only account and learner metadata for that identity.
 
 After redemption the grant has no time limit. Browser logout, login expiry and service restarts leave it active. The approval, redemption and listing responses omit expires. Every MCP request checks the current student link and Teacher Portal membership. The User Portal signs the account, optional phone and timestamp for POST /api/auth/mcp-membership with the existing shared MistakeService:ApiKey. The Teacher Portal accepts signatures within 60 seconds. Membership lookup failure blocks access.
 
@@ -86,7 +109,9 @@ The portal ingress rate-limits new device requests to 12 per minute per source I
 
 ## Activation
 
-Use a single User Portal instance with the [existing EmendaService configuration](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md), including Enabled, trusted internal BaseUrl, caller API key and student assertion signing settings. Deploy the Teacher Portal API first and use the same existing MISTAKE_API_KEY on both portals. Keep pending codes on one Portal instance. They expire after five minutes and do not survive a restart.
+Use a single User Portal instance. Deploy the Teacher Portal API first and use the same existing MISTAKE_API_KEY on both portals. Keep pending codes on one Portal instance. They expire after five minutes and do not survive a restart.
+
+Learner, homework, vocabulary and listening tools use the portal's existing Studia and Exercita connections. Re-practice requires `Repractice:PortalKey`, student reports require `AnalysisArchive:PortalKey`, and AI Tutor uses `AiTutorService:Url`. Conversation and execution history use the student service tutoring route (`StudentService:Url`). For mistakes, exams, worksheets and extraction, use the [existing EmendaService configuration](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md), including Enabled, trusted internal BaseUrl, caller API key and student assertion signing settings. The availability flag reflects configuration. Downstream failures can still cause tool errors.
 
 ### Migration and backup
 

@@ -11,7 +11,7 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
     internal sealed class Required;
     internal const string ClientName = "EmendaMcp";
 
-    public async Task InvokeAsync(HttpContext context, EmendaServiceOptions emenda, IHttpClientFactory clients,
+    public async Task InvokeAsync(HttpContext context, McpToolCatalog catalog, IHttpClientFactory clients,
         McpGrants grants, IConfiguration config)
     {
         var request = context.Request;
@@ -44,13 +44,14 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
         var ct = context.RequestAborted;
         var membership = await TeacherMembership.ReadMcpAsync(clients, grant.Owner, grant.Phone,
             config["MistakeService:ApiKey"], ct);
-        if (membership == null || (!config.GetValue<bool>("Mcp:ProviderDiscovery") && (!emenda.Enabled || !emenda.CanUpload)))
+        if (membership == null || (!config.GetValue<bool>("Mcp:ProviderDiscovery") && !grant.Tools.Any(catalog.Available)))
         {
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             return;
         }
         var students = context.RequestServices.GetRequiredService<IStudentInfoFetcher>();
-        if (!(await students.FetchAsync(grant.Owner, ct)).Any(student => student.Id == grant.StudentId))
+        var learner = (await students.FetchAsync(grant.Owner, ct)).FirstOrDefault(student => student.Id == grant.StudentId);
+        if (learner == null)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
@@ -60,6 +61,7 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             Challenge(context.Response);
             return;
         }
+        context.Features.Set(learner);
         context.Features.Set(grant);
         async Task<bool> Active(CancellationToken token)
         {

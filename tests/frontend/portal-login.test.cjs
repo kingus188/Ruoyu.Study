@@ -335,9 +335,15 @@ test('MCP teacher consent loads only linked choices and keeps revocation availab
   const choices = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]
   const grants = []
   const approvals = []
+  const tools = [
+    { name: 'mistake_summary', group: '错题本', label: '错题统计', available: true },
+    { name: 'list_homework', group: '作业', label: '作业列表', available: true },
+    { name: 'get_homework', group: '作业', label: '作业详情', available: true },
+    { name: 'get_analysis_file', group: '学情分析', label: '附件', available: false },
+  ]
   let lookupFailed = true
   const fetcher = async (url, options) => {
-    if (url === '/api/mcp/grants') return response({ enabled: true, grants })
+    if (url === '/api/mcp/grants') return response({ enabled: true, grants, tools })
     if (url === '/api/mcp/students') return lookupFailed ? new Response(null, { status: 503 }) : response(choices)
     if (url === '/api/mcp/approve') {
       approvals.push(JSON.parse(options.body))
@@ -353,6 +359,14 @@ test('MCP teacher consent loads only linked choices and keeps revocation availab
   const ui = component.setup({ dedicated: true, current: '', fetcher }, { expose: () => {} })
   await ui.refresh()
   assert.equal(ui.lookupFailed.value, true)
+  assert.equal(ui.groups.value.length, 1)
+  const homework = ui.groups.value[0]
+  ui.toggleGroup(homework.items, true)
+  assert.equal(ui.groups.value[0].selected, 2)
+  ui.toggleReads()
+  assert.equal(ui.describe(ui.tools.value), '错题统计、作业列表、作业详情')
+  ui.toggleGroup(homework.items, false)
+  assert.equal(ui.groups.value[0].selected, 0)
   lookupFailed = false
   await ui.refresh()
   assert.equal(ui.students.value.length, 2)

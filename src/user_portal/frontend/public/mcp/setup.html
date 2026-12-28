@@ -24,7 +24,7 @@
 <body>
 <main>
   <header><strong>Ruoyu MCP</strong><a href="/mcp/authorize">已有配对码，去授权</a></header>
-  <h1>让智能助手连接错题本</h1>
+  <h1>让智能助手查询学习记录</h1>
   <p>把下面这句话发给可信的助手。它会在当前客户端配置连接，并给你一个配对码。</p>
   <section aria-label="发送给助手的消息">
     <p id="prompt">请阅读 <span id="address">【本页 HTTPS 地址】</span>，请先用终端配对并配置 Ruoyu MCP。只把配对码和授权链接发给我，保持轮询。不要代我登录或打开学生端首页。</p>
@@ -32,7 +32,7 @@
     <span role="status">请将括号中的内容替换为本页 HTTPS 地址。</span>
   </section>
   <h2>收到配对码后再登录</h2>
-  <p>在 5 分钟内打开<a href="/mcp/authorize">助手授权页</a>，本人登录后输入刚收到的 12 位配对码。核对学生和只读权限，点击「确认永久授权」。授权后可随时在这里撤销。</p>
+  <p>在 5 分钟内打开<a href="/mcp/authorize">助手授权页</a>，本人登录后输入刚收到的 12 位配对码。选好学生，在「允许查看的内容」中按模块或逐项勾选，再点击「确认永久授权」。已有连接只保留原来的权限，更改权限需要撤销后重新配对。</p>
   <p>WorkBuddy 用户请先确认允许助手在本机用户配置 <code>~/.workbuddy/mcp.json</code> 中保存长期明文凭据。请勿分享该文件。授权后等待助手写入配置，重新加载 MCP 或重启 WorkBuddy，在新对话中确认 ruoyu 工具已加载。</p>
   <details>
     <summary>助手安装说明</summary>
