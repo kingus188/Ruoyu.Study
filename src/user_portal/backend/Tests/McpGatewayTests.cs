@@ -318,6 +318,12 @@ public sealed partial class McpGatewayTests
         var exam = Guid.NewGuid();
         exams.Setup(x => x.CollectionAsync(student, HttpMethod.Get, $"exams/{exam}/pages/1", null, true,
             It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaCollectionResponse([1, 2, 3], "image/jpeg"));
+        exams.Setup(x => x.CollectionAsync(student, HttpMethod.Get, $"exams/{exam:D}", null, false,
+            It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaCollectionResponse(
+                JsonSerializer.SerializeToUtf8Bytes(new { data = new { id = exam, subject = 1 } }), "application/json"));
+        exams.Setup(x => x.ReportAsync(It.Is<ExamReportCall>(r => r.Exam == exam && r.Student == student &&
+            r.Teacher == null && r.Action == ExamReportAction.Published), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse("{}"u8.ToArray(), "application/json"));
         exams.Setup(x => x.ListJobsAsync(student.ToString(), 1, It.IsAny<CancellationToken>())).ReturnsAsync([]);
         using var downstream = QueryProvider(student, other, exam);
         using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -396,6 +402,7 @@ public sealed partial class McpGatewayTests
             text => Assert.DoesNotContain("base64", Assert.IsType<TextContentBlock>(text).Text),
             image => Assert.IsType<ImageContentBlock>(image));
         await ReadAsync("list_extractions");
+        await ReadAsync("get_published_exam_report", new() { ["id"] = exam });
         Assert.IsType<ImageContentBlock>(await ReadAsync("get_exam_page", new() { ["id"] = exam, ["position"] = 1 }));
         fixture.HomeworkHandler.Responder = _ => new HttpResponseMessage(HttpStatusCode.OK)
             { Content = new StringContent("%PDF-1.7", System.Text.Encoding.UTF8, "application/pdf") };

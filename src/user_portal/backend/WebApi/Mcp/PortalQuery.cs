@@ -4,7 +4,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
@@ -15,6 +17,7 @@ namespace WebApi.Mcp;
 // portal reads can reuse their ownership checks and projections without client headers.
 internal sealed class PortalQuery(IHttpContextAccessor accessor, IOptions<JsonOptions> json)
 {
+    private const int MaxFileBytes = 16 * 1024 * 1024;
     private HttpContext Context => accessor.HttpContext ?? throw new McpException("Missing request.");
     private McpGrants.Grant Grant => Context.Features.Get<McpGrants.Grant>() ?? throw new McpException("Access denied.");
     internal StudentInfo Learner => Context.Features.Get<StudentInfo>() ?? throw new McpException("Access denied.");
@@ -57,6 +60,8 @@ internal sealed class PortalQuery(IHttpContextAccessor accessor, IOptions<JsonOp
         try
         {
             var result = await read(controller);
+            if (result is HomeworkFileResult download)
+                return await DownloadAsync(controller.ControllerContext, download, ct);
             ct.ThrowIfCancellationRequested();
             var status = (result as IStatusCodeActionResult)?.StatusCode ?? http.Response.StatusCode;
             if (status is < 200 or >= 300 || result is ForbidResult)
@@ -123,10 +128,25 @@ internal sealed class PortalQuery(IHttpContextAccessor accessor, IOptions<JsonOp
         catch (FormatException) { throw new McpException("Invalid image data."); }
     }
 
+    // Worksheet and practice downloads only fetch the file when MVC executes the result.
+    private async Task<CallToolResult> DownloadAsync(ControllerContext context, HomeworkFileResult download, CancellationToken ct)
+    {
+        await using var buffer = new FileBufferingWriteStream(MaxFileBytes, MaxFileBytes);
+        var response = context.HttpContext.Response;
+        response.Body = buffer;
+        await download.ExecuteResultAsync(context);
+        if (response.StatusCode != 200 || response.ContentType == null ||
+            response.ContentLength is { } length && length != buffer.Length)
+            throw new McpException("Record unavailable or access denied.");
+        using var data = new MemoryStream((int)buffer.Length);
+        await buffer.DrainBufferAsync(data, ct);
+        return File(new FileContentResult(data.GetBuffer(), response.ContentType));
+    }
+
     private CallToolResult File(FileContentResult file)
     {
         var bytes = file.FileContents;
-        if (bytes.Length > 16 * 1024 * 1024) throw new McpException("The file is too large.");
+        if (bytes.Length > MaxFileBytes) throw new McpException("The file is too large.");
         if (file.ContentType == "application/json") return Json(JsonNode.Parse(bytes));
         ContentBlock block = file.ContentType switch
         {

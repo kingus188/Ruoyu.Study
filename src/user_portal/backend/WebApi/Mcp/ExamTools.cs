@@ -2,11 +2,12 @@ using System.ComponentModel;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using WebApi.Controllers;
 
 namespace WebApi.Mcp;
 
-internal sealed class ExamTools(PortalQuery query)
+internal sealed class ExamTools(PortalQuery query, IMistakeHttpClient mistakes)
 {
     [McpServerTool(Name = "list_exam_mistakes", Title = "试卷关联的错题和图片链接", ReadOnly = true, Destructive = false, OpenWorld = false)]
     [Description("按考试编号分页查看学生可见的关联错题和图片链接。")]
@@ -57,6 +58,27 @@ internal sealed class ExamTools(PortalQuery query)
     [Description("读取已有考试分析及处理状态。")]
     public Task<CallToolResult> GetExamAnalysisAsync(CancellationToken ct, Guid id) =>
         query.ReadAsync<ExamArchiveController>(ct, c => c.ResultAsync(query.Student, id, ct));
+
+    [McpServerTool(Name = "get_published_exam_report", Title = "已发布的考试报告", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [Description("按考试编号读取学生可见的已发布报告，可指定版本号。")]
+    public Task<CallToolResult> PublishedAsync(CancellationToken ct, Guid id, int? revision = null)
+    {
+        if (revision is < 1) throw new McpException("Invalid revision.");
+        return query.ReadAsync<ExamArchiveController>(ct, c => c.PublishedAsync(query.Student, id, revision, ct));
+    }
+
+    [McpServerTool(Name = "list_exam_report_versions", Title = "考试报告历史版本", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [Description("按考试编号列出学生可见的报告版本。")]
+    public Task<CallToolResult> HistoryAsync(CancellationToken ct, Guid id) =>
+        query.ReadAsync<ExamArchiveController>(ct, c => c.HistoryAsync(query.Student, id, ct));
+
+    [McpServerTool(Name = "list_exam_corrections", Title = "考试订正记录", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [Description("分页查看这场考试的订正记录。")]
+    public Task<CallToolResult> CorrectionsAsync(CancellationToken ct, Guid id, int page = 1)
+    {
+        if (page is < 1 or > 100000) throw new McpException("Invalid page.");
+        return query.ReadAsync<ExamArchiveController>(ct, c => c.CorrectionsAsync(query.Student, id, mistakes, page, ct));
+    }
 
     [McpServerTool(Name = "list_worksheets", Title = "练习卷列表", ReadOnly = true, Destructive = false, OpenWorld = false)]
     [Description("分页查看学生收录的练习卷。")]
