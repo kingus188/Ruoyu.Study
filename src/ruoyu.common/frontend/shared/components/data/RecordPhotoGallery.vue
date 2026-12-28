@@ -46,11 +46,11 @@
         </div>
       </div>
       <div class="image-navigation">
-        <button type="button" class="nav-btn prev" :disabled="paper && index === 0" :aria-label="paper ? '上一页' : '上一张题图'" @click="step(-1)">
+        <button type="button" class="nav-btn prev" :aria-disabled="index === 0 || undefined" :aria-label="paper ? '上一页' : '上一张题图'" @click="turn(-1)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
         </button>
         <span class="image-counter" aria-live="polite">{{ index + 1 }} / {{ images.length }}</span>
-        <button type="button" class="nav-btn next" :disabled="paper && index === images.length - 1" :aria-label="paper ? '下一页' : '下一张题图'" @click="step(1)">
+        <button type="button" class="nav-btn next" :aria-disabled="index >= images.length - 1 || undefined" :aria-label="paper ? '下一页' : '下一张题图'" @click="turn(1)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg>
         </button>
       </div>
@@ -122,10 +122,6 @@ const vLazyThumbnail: ObjectDirective<HTMLElement, number> = {
 
 const { trackRef, slides, current, turn, slideStyle, swipeStart, swipeMove, swipeEnd, swipeCancel, swallowSwipeClick }
   = useSwipeFrame(index, () => props.images.length, { gap: 12, approach: () => emit('approach') })
-function step(offset: 1 | -1) {
-  if (props.paper && (index.value + offset < 0 || index.value + offset >= props.images.length)) return
-  turn(offset)
-}
 
 watch(index, () => {
   const track = strip.value
@@ -281,11 +277,11 @@ watch(index, () => {
   color: var(--ink-soft);
   cursor: pointer;
 }
-.nav-btn:disabled { opacity: .4; cursor: default; }
+.nav-btn[aria-disabled] { opacity: .4; cursor: default; }
 .nav-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .image-counter { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (hover: hover) {
-  .nav-btn:hover { background: var(--paper-deep); color: var(--color-brand); }
+  .nav-btn:not([aria-disabled]):hover { background: var(--paper-deep); color: var(--color-brand); }
   .thumbnail-item:hover { border-color: var(--color-brand); }
 }
 .delete-photo, .delete-thumb {

@@ -169,7 +169,6 @@
     <ImagePreview
       v-model:visible="showImagePreview"
       v-model:index="previewImageIndex"
-      :gallery-gestures="showDetail"
       :image-urls="previewImageUrls"
       :thumbnail-urls="previewThumbnailUrls"
       :original-urls="previewOriginalUrls"

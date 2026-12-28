@@ -309,6 +309,14 @@ test('subject pills, filled buttons and brand tints come from tokens', () => {
   assert.match(vocabulary, /:root\[data-skin="rizhi"\] \.learning, :root\[data-skin="rizhi"\] \.study \{ --vocab-tint: var\(--tint-brand\); \}/, '日知 tints the card, including the teleported study layer, with the role colour')
 })
 
+test('the summary banner over extraction results keeps its paper green and follows the brand in the other skins', () => {
+  const style = read('src/ruoyu.common/frontend/shared/components/data/EmendaWorkspace.vue').split('<style')[1]
+  assert.match(style, /^\.recognition-summary \{[^}]*color: #fffdf5; background-color: #294d40;/m)
+  assert.match(style, /:root\[data-skin="rizhi"\] \.recognition-summary \{ color: var\(--color-on-brand\); background-color: color-mix\(in srgb, var\(--color-brand-deep\) \d+%, black\); \}/)
+  assert.match(style, /:root\[data-skin="mingchuang"\] \.recognition-summary \{ color: var\(--color-on-brand\); background: var\(--mingchuang-gradient\); \}/)
+  for (const rule of ['task-hint', 'summary-counts']) assert.match(style, new RegExp(`:root:is\\(\\[data-skin="rizhi"\\], \\[data-skin="mingchuang"\\]\\) \\.${rule} \\{ (?!.*#)`), rule)
+})
+
 test('paper looks the same as before: new tokens default to the literals they replaced', () => {
   const css = read('src/ruoyu.common/frontend/shared/styles/ink-paper.css')
   const paper = css.slice(css.indexOf(':root {'), css.indexOf(':root[data-skin="rizhi"]'))

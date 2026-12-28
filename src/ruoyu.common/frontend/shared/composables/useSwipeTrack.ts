@@ -154,12 +154,12 @@ export function useSwipeTrack(index: Ref<number>, count: () => number, options: 
     return true
   }
 
-  /** One page on or back, from the last to the first and the other way round. */
+  /** One page on or back. Stops at the first and the last picture, as a swipe does. */
   const turn = (step: 1 | -1) => {
-    const total = count()
-    if (total <= 1) return
+    const target = beside(step)
+    if (!target) return
     direction = step
-    index.value = (index.value + step + total) % total
+    index.value = target.index
   }
 
   const slideStyle = (slide: TrackSlide) => ({ left: `calc(${slide.position} * (100% + ${options.gap}px))` })
